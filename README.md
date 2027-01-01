@@ -98,13 +98,13 @@ Tests/PlexTool.Core.Tests/   xUnit tests for Core (against an in-memory IMediaFi
 Tests/PlexTool.App.Tests/    Headless Avalonia layout tests.
 Docs/                  DESIGN.md, TECHARCH.md, workplan.md.
 Scripts/               Bash helpers: run.sh, bump-version.sh.
-.github/workflows/     Release pipeline - reads Directory.Build.props, ships to Releases.
+.github/workflows/     CI - tests every push and PR, ships new versions to Releases.
 ```
 
 ## Releasing (maintainer notes)
 
 The version lives in `Directory.Build.props` (a single `<VersionPrefix>`). Bump it, push to
-`main`, and the workflow reads the version, skips if that release already exists, otherwise tests,
+`main`, and CI runs the tests, reads the version, skips if that release already exists, otherwise
 publishes a self-contained win-x64 build, packs it with Velopack, and creates the GitHub release.
 
 ```bash

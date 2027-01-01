@@ -42,7 +42,7 @@ Tests/PlexTool.Core.Tests/   xUnit (v2) for Core, against an in-memory IMediaFil
 Tests/PlexTool.App.Tests/    Headless Avalonia (xunit v3) - SettingsLayoutTests (footer/scroll regression).
 Docs/                   DESIGN.md, TECHARCH.md, workplan.md.
 Scripts/                Bash helpers - run.sh (clean+build+run), bump-version.sh.
-.github/workflows/      release.yml - reads Directory.Build.props, ships via Velopack.
+.github/workflows/      ci.yml - tests every push and PR; ships a new version via Velopack.
 Directory.Build.props   Single source of truth for the app version.
 ```
 
@@ -149,13 +149,13 @@ might otherwise be re-litigated (or re-discovered the hard way) belongs there.
 - Version lives in `Directory.Build.props` as a single `<VersionPrefix>`.
 - `./Scripts/bump-version.sh` (default Patch; pass `Minor`/`Major`) bumps it. Do this whenever a
   feature or behavior change is complete and will ship, ideally in the same commit. Do NOT bump
-  for docs, comments, or refactors with no user-visible effect - a push without a bump is a
-  deliberate no-op (CI skips when the release already exists), so docs commits do not clutter the
+  for docs, comments, or refactors with no user-visible effect - a push without a bump is
+  tested but deliberately releases nothing (CI skips when the release already exists), so docs commits do not clutter the
   release list.
-- Push to `main`: `.github/workflows/release.yml` reads the version, skips if the `vX.Y.Z`
-  release already exists, else tests + publishes win-x64 self-contained + `vpk pack --packId
+- Push to `main`: `.github/workflows/ci.yml` always tests, then reads the version, skips if the
+  `vX.Y.Z` release already exists, else publishes win-x64 self-contained + `vpk pack --packId
   PlexTool --mainExe PlexTool.App.exe` + creates the GitHub release. Plain pushes without a bump
-  are no-ops. CI never commits.
+  are only tested. CI never commits.
 - The repo MUST be public for the in-app update check (unauthenticated `GithubSource`) to work.
 - The user handles all git adds/commits. The `origin` remote is
   `https://github.com/matthewjenner/PlexTool.git`.
