@@ -5,6 +5,13 @@ boundary: check off done items, refresh **Current state**, and append to the **D
 **Known edges** / **Backlog**. This file plus `CLAUDE.md` are the source of truth - a decision
 recorded here should not need to live in anyone's head or local notes. ASCII punctuation only.
 
+## Open bugs
+
+- [ ] **The release check takes any error for "not released yet"** (found 2027-01-01). In `.github/workflows/ci.yml`, the step that runs
+  `gh release view` hides its output and treats every failure as "no such release". If GitHub can't be reached for a moment, the job builds
+  a version that is already out. Carry on only when the error is "release not found"; for any other error, print it and stop. Keep the
+  step's other rules, and check the file with actionlint.
+
 ## Current state
 
 - **Phase**: P5 code-complete (Cleanup) - all five operations built. P6 (polish + live end-to-end
