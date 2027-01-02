@@ -1,0 +1,29 @@
+{
+  "sshHost": "files.example.com",
+  "sshPort": 2222,
+  "sshUsername": "media",
+  "sshAuthMethod": "Password",
+  "sshPrivateKeyPath": "C:\\Keys\\id_ed25519",
+  "sshHostKeyFingerprint": "SHA256:cHJldGVuZC1ob3N0LWtleS1mb3ItdGVzdHMtb25seSE",
+  "remoteMoviesPath": "/srv/media/movies",
+  "remoteShowsPath": "/srv/media/shows",
+  "plexStorageIsSeparate": true,
+  "storagePathPrefix": "/srv/media",
+  "plexMountPrefix": "/mnt/media",
+  "plexBaseUrl": "http://plex.example.com:32400",
+  "plexMoviesSectionId": "3",
+  "plexShowsSectionId": "7",
+  "stagingPath": "/srv/media/downloads",
+  "namingScheme": "ScriptLegacy",
+  "cleanupMinAgeMinutes": 15,
+  "cleanupExclusions": [
+    "@eaDir",
+    ".st*"
+  ],
+  "cleanupPruneParents": false,
+  "mediaExtensions": [
+    ".mkv",
+    ".srt"
+  ],
+  "skippedUpdateVersion": "0.1.2"
+}

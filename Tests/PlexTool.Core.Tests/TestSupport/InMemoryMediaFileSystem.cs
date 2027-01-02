@@ -56,7 +56,7 @@ public sealed class InMemoryMediaFileSystem : IMediaFileSystem
     public IReadOnlyList<MediaEntry> List(string path)
     {
         string prefix = Norm(path) + "/";
-        var entries = new List<MediaEntry>();
+        List<MediaEntry> entries = new List<MediaEntry>();
 
         foreach (string dir in _directories)
             if (dir.StartsWith(prefix, StringComparison.Ordinal) && !dir[prefix.Length..].Contains('/'))

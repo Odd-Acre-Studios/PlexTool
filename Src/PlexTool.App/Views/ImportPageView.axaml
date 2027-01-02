@@ -1,0 +1,123 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PlexTool.App.ViewModels"
+             xmlns:v="using:PlexTool.App.Views"
+             xmlns:core="using:PlexTool.Core"
+             x:Class="PlexTool.App.Views.ImportPageView"
+             x:DataType="vm:ImportPageViewModel">
+    <Grid RowDefinitions="Auto,*" Margin="24,20,24,16">
+        <StackPanel Spacing="4" Margin="0,0,120,16">
+            <TextBlock Text="{Binding Title}" Classes="title" />
+            <TextBlock Text="{Binding Tip}" Classes="quiet" />
+        </StackPanel>
+        <Button x:Name="Load" HorizontalAlignment="Right" VerticalAlignment="Top" Content="Load" Classes.main="{Binding !IsLoaded}" Command="{Binding LoadCommand}" IsVisible="{Binding !NeedsSetup}"
+                ToolTip.Tip="Looks in the staging folder on the server again." />
+
+        <StackPanel x:Name="Setup" Grid.Row="1" IsVisible="{Binding NeedsSetup}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="420">
+            <TextBlock Classes="heading" Text="First, say where your media is" HorizontalAlignment="Center" />
+            <TextBlock Classes="quiet" TextAlignment="Center" Text="Import needs the server's address and its staging folder, where new downloads wait. Both are in Settings." />
+            <Button x:Name="OpenSettings" Classes="main" Content="Open Settings" HorizontalAlignment="Center"
+                    DataContext="{Binding $parent[v:MainWindow].DataContext}" x:DataType="vm:MainWindowViewModel"
+                    Command="{Binding OpenCommand}" CommandParameter="{Binding Settings}" ToolTip.Tip="Opens the Settings page. Ctrl+, does too." />
+        </StackPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="2*,16,3*" IsVisible="{Binding !NeedsSetup}">
+            <Border Classes="well">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="14,12,14,8">
+                        <TextBlock DockPanel.Dock="Right" Classes="help" Text="{Binding CountText}" />
+                        <TextBlock Classes="label" Text="WAITING IN STAGING" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <Panel>
+                        <TextBlock x:Name="ListEmpty" Classes="quiet" Text="{Binding EmptyText}" IsVisible="{Binding IsListEmpty}" TextAlignment="Center" VerticalAlignment="Center" Margin="24" />
+                        <ListBox x:Name="Staging" Classes="table" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" IsEnabled="{Binding IsIdle}"
+                                 AutomationProperties.Name="Waiting in staging">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:StagingItem">
+                                    <DockPanel ToolTip.Tip="{Binding Name}">
+                                        <Viewbox DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,10,0">
+                                            <Canvas Width="24" Height="24">
+                                                <Path Classes="icon" IsVisible="{Binding IsDirectory}" Data="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z" />
+                                                <Path Classes="icon" IsVisible="{Binding !IsDirectory}" Data="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z M14 2v4a2 2 0 0 0 2 2h4" />
+                                            </Canvas>
+                                        </Viewbox>
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Panel>
+                </DockPanel>
+            </Border>
+
+            <Grid Grid.Column="2" RowDefinitions="Auto,12,*">
+                <Border x:Name="Choices" Classes="card" IsEnabled="{Binding IsIdle}">
+                    <StackPanel Spacing="12">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button x:Name="Movie" Classes="filter" Classes.on="{Binding IsMovie}" Content="Movie" Command="{Binding ChooseCommand}" CommandParameter="{x:Static core:MediaKind.Movie}"
+                                    ToolTip.Tip="Goes into the movies library, in a folder with the title and year." />
+                            <Button x:Name="Show" Classes="filter" Classes.on="{Binding IsShow}" Content="Show" Command="{Binding ChooseCommand}" CommandParameter="{x:Static core:MediaKind.Show}"
+                                    ToolTip.Tip="Goes into the shows library, each episode in the folder of its season." />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="4">
+                                <TextBlock Classes="label" Text="TITLE" />
+                                <TextBox x:Name="TitleBox" Text="{Binding Name}" PlaceholderText="Such as Night Train" AutomationProperties.Name="Title"
+                                         ToolTip.Tip="The title as Plex knows it, without the year. It starts as the name of what you picked; clean it up." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="4" Margin="12,0,0,0" IsVisible="{Binding IsMovie}">
+                                <TextBlock Classes="label" Text="YEAR" />
+                                <NumericUpDown x:Name="Year" Width="130" Minimum="1888" Maximum="2100" Increment="1" FormatString="0" Value="{Binding Year}"
+                                               AutomationProperties.Name="Year" ToolTip.Tip="The year the movie came out. Plex uses it to find the right one." />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Spacing="0">
+                            <CheckBox x:Name="RemoveSource" Content="Remove the staging folder once it is empty" IsChecked="{Binding RemoveSourceWhenEmpty}"
+                                      ToolTip.Tip="Only if nothing at all is left in it. Other files are never deleted." />
+                            <CheckBox x:Name="Scan" Content="Ask Plex to scan what came in" IsChecked="{Binding TriggerPlexScan}"
+                                      ToolTip.Tip="Plex looks only in the folder that changed. It needs the address, token and libraries from Settings." />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="Preview" Content="Preview" MinHeight="40" Command="{Binding PreviewCommand}" ToolTip.ShowOnDisabled="True"
+                                    ToolTip.Tip="Shows where each file would go. Changes nothing." />
+                            <Button x:Name="Import" Classes="main" Content="Import" Command="{Binding ImportCommand}" ToolTip.ShowOnDisabled="True"
+                                    ToolTip.Tip="Moves the files into the library under their new names. Nothing is ever replaced." />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="2" Classes="well">
+                    <DockPanel>
+                        <TextBlock x:Name="Summary" DockPanel.Dock="Top" Classes="quiet" Margin="14,10,14,6" Text="{Binding Summary}" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Summary}"
+                                   IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <Panel>
+                            <TextBlock x:Name="PreviewHint" Classes="quiet" TextAlignment="Center" VerticalAlignment="Center" Margin="24" Text="{Binding PreviewHint}">
+                                <TextBlock.IsVisible>
+                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                        <Binding Path="!HasRows" />
+                                        <Binding Path="Summary" Converter="{x:Static StringConverters.IsNullOrEmpty}" />
+                                    </MultiBinding>
+                                </TextBlock.IsVisible>
+                            </TextBlock>
+                            <ListBox x:Name="Files" Classes="table" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}" AutomationProperties.Name="Files">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ImportRow">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" Classes="pill" Classes.good="{Binding IsGood}" Classes.warning="{Binding IsWarning}" Margin="12,0,0,0">
+                                                <TextBlock Text="{Binding StateText}" />
+                                            </Border>
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                                <TextBlock Text="{Binding Detail}" Foreground="{StaticResource QuietText}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Panel>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

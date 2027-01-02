@@ -1,4 +1,3 @@
-using FluentAssertions;
 using PlexTool.Core.Paths;
 
 namespace PlexTool.Core.Tests;

@@ -48,7 +48,7 @@ public static class SubtitleName
             return (null, extension);
 
         string rest = fileName[..lastDot];
-        var tags = new List<string>();
+        List<string> tags = new List<string>();
         while (true)
         {
             int dot = rest.LastIndexOf('.');

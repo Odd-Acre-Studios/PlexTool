@@ -1,4 +1,3 @@
-using FluentAssertions;
 using PlexTool.Core.Naming;
 using PlexTool.Core.Paths;
 

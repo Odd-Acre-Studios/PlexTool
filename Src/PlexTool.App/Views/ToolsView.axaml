@@ -11,7 +11,7 @@
             <Setter Property="Margin" Value="0,14,0,6" />
         </Style>
         <Style Selector="TextBlock.status">
-            <Setter Property="Foreground" Value="#8A8A8A" />
+            <Setter Property="Foreground" Value="{StaticResource QuietText}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <Style Selector="Button">
@@ -19,8 +19,8 @@
         </Style>
     </UserControl.Styles>
 
-    <ScrollViewer Padding="20">
-        <StackPanel MaxWidth="640" HorizontalAlignment="Left" Spacing="4">
+    <ScrollViewer>
+        <StackPanel Margin="20" MaxWidth="640" HorizontalAlignment="Left" Spacing="4">
             <TextBlock FontSize="18" FontWeight="SemiBold" Text="Tools" />
             <TextBlock Classes="status" Text="Quick one-off actions. The scans also have keyboard shortcuts (shown below)." />
 
@@ -43,7 +43,7 @@
             <TextBlock Classes="section" Text="Config" />
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <Button Content="Open config folder" Command="{Binding OpenConfigFolderCommand}"
-                        ToolTip.Tip="Open %APPDATA%\PlexTool (settings.json + the encrypted secrets.dat) in Explorer." />
+                        ToolTip.Tip="Opens the folder with your settings, the encrypted password and token, and the log." />
             </StackPanel>
 
             <Border Height="10" />

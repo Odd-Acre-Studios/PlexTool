@@ -1,0 +1,34 @@
+<Project>
+  <!--
+    Every package version. Checked against nuget.org on 2027-01-01: the latest stable of each, except
+    Microsoft.* packages, which stay on the .NET 10 line (10.x).
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Screens. All MIT; the Inter typeface inside Avalonia.Fonts.Inter is OFL. Checked 2027-01-01. -->
+    <PackageVersion Include="Avalonia" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+
+    <!-- The installer and updates. MIT. CI's vpk must be the same version. Checked 2027-01-01. -->
+    <PackageVersion Include="Velopack" Version="1.2.161" />
+
+    <!-- SSH and SFTP to the media server. MIT. Checked 2027-01-01. -->
+    <PackageVersion Include="SSH.NET" Version="2026.0.1" />
+
+    <!-- Passwords and tokens, encrypted by Windows. MIT. Checked 2027-01-01. -->
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
+
+    <!-- Tests. xunit.v3 and AwesomeAssertions: Apache-2.0. The others: MIT. Checked 2027-01-01. -->
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.1" />
+    <!-- Not Avalonia.Headless.XUnit: it fails test discovery on xunit.v3 4. UiHarness runs the session itself. -->
+    <PackageVersion Include="Avalonia.Headless" Version="12.2.2" />
+  </ItemGroup>
+</Project>

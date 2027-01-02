@@ -10,7 +10,8 @@
 - **Secrets at rest**: System.Security.Cryptography.ProtectedData (Windows DPAPI)
 - **Updates / packaging**: Velopack (`VelopackApp` bootstrap in-process; `vpk` CLI in CI)
 - **Serialization**: System.Text.Json (settings + secrets)
-- **Tests**: xUnit + FluentAssertions (7.x - last Apache-2.0 line)
+- **Tests**: xunit.v3 on Microsoft.Testing.Platform, AwesomeAssertions, headless Avalonia
+- **Shared parts**: the window, look, settings, updates and logs come from `avalonia-template`; `parts.txt` says which versions
 
 ## Project structure
 
@@ -23,20 +24,17 @@ PlexTool/
       Naming/                      # NamingScheme, NameSanitizer, EpisodeParser, PlexNamer, SubtitleName
       Planning/                    # RenamePlanner, ImportPlanner
       Cleanup/EmptyFolderScanner.cs
-    PlexTool.App/                  # Avalonia + all I/O
-      Backends/                    # LocalMediaFileSystem, SftpMediaFileSystem, SshService
-      Services/                    # AppHost, AppPaths, AppSettings, SettingsStore, Secrets, SecretStore,
-                                   #   PlexClient, UpdateService, AppVersion
-      ViewModels/                  # MainWindowViewModel + one per tab (Settings/Rename/Import/Cleanup/Tools),
-                                   #   OperationTarget, ViewModelBase
-      Views/                       # MainWindow + one View per tab
-      App.axaml / Program.cs / app.manifest
+    PlexTool.Platform/             # Windows, disk and network: LocalMediaFileSystem, SftpMediaFileSystem, SshService,
+                                   #   PlexClient, AppPaths, SettingsFile, ProtectedFile, EarlierData, VelopackUpdater
+    PlexTool.App/                  # Avalonia: AppHost, one view model and view per page, the pretend server, the theme
   Tests/
-    PlexTool.Core.Tests/           # xUnit v2; InMemoryMediaFileSystem fake
-    PlexTool.App.Tests/            # xUnit v3; headless Avalonia layout tests
+    PlexTool.Core.Tests/           # InMemoryMediaFileSystem fake
+    PlexTool.Platform.Tests/       # Real files in folders of their own
+    PlexTool.App.Tests/            # The whole window, headless, with real clicks and keys
+    Data/                          # A settings file the released 0.1.3 wrote
 ```
 
-Execution lives in the per-tab ViewModels (each connects via `SshService.ConnectAsync` or
+Execution lives in the view model of each page (each connects via `IMediaServer.ConnectAsync` or
 `LocalMediaFileSystem`, runs the Core planner off the UI thread, then applies the plan), rather than
 in separate "runner" classes - the plan objects are the seam, so no extra layer was needed.
 
@@ -125,16 +123,17 @@ matches `/srv/plex-media-extra`).
 
 ## Persistence and secrets
 
-Two files under `%APPDATA%\PlexTool` (per-user, ACL'd, outside the repo):
+Two files under `%APPDATA%\PlexTool\App` (per-user, ACL'd, outside the repo). A portable copy has them in `Data` beside the program, a dev copy in
+`%APPDATA%\PlexTool\Dev`. Up to 0.1.3 they were in `%APPDATA%\PlexTool`; the first start copies them over and leaves the originals:
 
 - `settings.json` - non-secret `AppSettings`, camelCase JSON, enums as strings, a file that can't
   be read is kept as `settings.json.unreadable-<time>` and the user is told. Hand-editable.
 - `secrets.dat` - `Secrets` serialized to JSON, then DPAPI-encrypted (`CurrentUser` scope + fixed
   entropy) and written as bytes. Decryptable only by the same Windows user on the same machine.
 
-`SettingsStore` and `SecretStore` are the only readers/writers. `AppHost` loads both at startup,
-holds the decrypted secrets in memory for the app's lifetime, and exposes `UpdateSettings` /
-`UpdateSecrets`. No other layer opens these files, logs their contents, or embeds them in errors.
+A `SettingsKeeper` over `SettingsFile` or `ProtectedFile` is the only reader and writer. `AppHost` loads both at startup, holds the
+decrypted secrets in memory for the app's lifetime, and the pages change them with `Settings.Change` and `Secrets.Change`. Damaged files are kept
+under another name. When old files can't be copied, nothing is saved, so the next start tries again. No other layer opens these files, logs their contents, or embeds them in errors.
 
 ### SSH host-key trust
 On first successful connect the server's host-key fingerprint is saved to
@@ -152,9 +151,8 @@ The `X-Plex-Token` is a secret (in `secrets.dat`). Nothing else about Plex is st
 ## Updates
 
 `VelopackApp.Build().Run()` is the first call in `Main` (handles install/update hooks).
-`UpdateService` polls the public GitHub repo (5s after startup, then hourly) via an unauthenticated
-`GithubSource`, and drives the main-window banner (Install / Skip this version / Later). Under
-`dotnet run` the app is not "installed", so the banner can show but Install is disabled.
+`UpdateService` asks the public GitHub repo by itself, downloads a new version, and it installs when the app quits, or at once with
+"Restart and install" at the foot of the rail, after everything is saved. A version that was skipped in 0.1.3 stays skipped. Only installed and portable copies ask.
 
 ## Testing strategy
 
@@ -162,19 +160,17 @@ The `X-Plex-Token` is a secret (in `secrets.dat`). Nothing else about Plex is st
   `InMemoryMediaFileSystem`, including: episode/movie parsing (`s01e01`, `1x01`, already-normalized),
   name sanitization, collision detection, deepest-first cleanup ordering, min-age and exclusion
   rules, and idempotent re-runs.
-- Backends and UI are validated by manual smoke tests and, in P6, a live end-to-end run against a
+- The window is tested headless with real clicks and keys against `PretendServer`, and `PlexTool.App.exe --screenshot <folder>` saves a picture of every state.
+- SFTP itself is validated by manual smoke tests and, in P6, a live end-to-end run against a
   throwaway structure on the real server.
 
-## Dependencies (NuGet, latest as of 2026-12-06)
+## Dependencies (`Directory.Packages.props`, checked 2027-01-01)
 
 - SDK: .NET 10 LTS, locked by `global.json` (`10.0.100`, `rollForward: latestFeature`, no
   prerelease) - any GA 10.0.x SDK, never .NET 11. CI's `setup-dotnet` reads the same file.
-- `Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter` 12.2.1
-- `AvaloniaUI.DiagnosticsSupport` 2.2.3 (Debug only)
+- `Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`, `Avalonia.Headless` 12.2.2
 - `CommunityToolkit.Mvvm` 8.4.2
 - `SSH.NET` 2026.0.1 (2025.1.0 had two high-severity advisories)
-- `System.Security.Cryptography.ProtectedData` 10.0.15 (stays on the 10.0.x line with the LTS)
+- `System.Security.Cryptography.ProtectedData` 10.0.16 (stays on the 10.0.x line with the LTS)
 - `Velopack` 1.2.161 (CI's `vpk` tool pinned to the same version)
-- Test: `Microsoft.NET.Test.Sdk` 18.12.0, `xunit` 2.9.3, `xunit.runner.visualstudio` 4.0.2,
-  `FluentAssertions` 7.2.2 (pinned - 8.x is a paid license), `coverlet.collector` 10.1.1,
-  `Avalonia.Headless.XUnit` 12.2.1, `xunit.v3` 3.2.2 (held - see workplan decisions log)
+- Test: `xunit.v3` 4.0.4, `AwesomeAssertions` 9.6.0

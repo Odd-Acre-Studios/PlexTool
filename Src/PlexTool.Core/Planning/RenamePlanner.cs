@@ -39,7 +39,7 @@ public static class RenamePlanner
     public static IReadOnlyList<RenameOp> PlanMovies(
         IMediaFileSystem fs, string moviesRoot, IReadOnlySet<string> mediaExtensions)
     {
-        var ops = new List<RenameOp>();
+        List<RenameOp> ops = new List<RenameOp>();
 
         foreach (MediaEntry movie in Directories(fs, moviesRoot))
         {
@@ -62,7 +62,7 @@ public static class RenamePlanner
     public static IReadOnlyList<RenameOp> PlanShows(
         IMediaFileSystem fs, string showsRoot, IReadOnlySet<string> mediaExtensions, PlexNamer namer)
     {
-        var ops = new List<RenameOp>();
+        List<RenameOp> ops = new List<RenameOp>();
 
         foreach (MediaEntry show in Directories(fs, showsRoot))
         {

@@ -22,12 +22,12 @@ Fixed on 2027-01-01:
 
 Next:
 
-- [ ] **The shared app standard** (`~/.claude/stack/avalonia.md`): move onto `avalonia-template`, part by part. First the window with its side rail
-  and the Import page; the rest after Matt has seen that.
+- [x] **The window with its side rail and the Import page** on `avalonia-template`, with settings, secrets, updates, logs and single instance. 2027-01-01.
+- [x] **A second launch can close the open app before it saves**: gone with the template's updates part, which installs on quit.
+- [ ] **The rest of the shared app standard**, after Matt has seen the window: Rename, Cleanup, Tools and Settings in the same look, the "This app" card with
+  "Skip this version", Start with Windows, the portable copy. `parts.txt` says what is missing.
+- [ ] **Import can still start without a preview**, as in 0.1.3, while `CLAUDE.md` asks for a preview first. Matt decides.
 - [ ] **A waiting build gives way to a newer one** (second half of the build queue). Comes with the template's `ci.yml`.
-- [ ] **A second launch can close the open app before it saves**, when a downloaded update waits: Velopack installs it at the next launch and first
-  ends every running copy. Needs `.SetAutoApplyOnStartup(false)` in `Program.cs`, together with installing on quit, and no
-  `ApplyUpdatesAndRestart`, which ends the app on the spot. All three come with the template's updates part.
 
 ## Current state
 
@@ -215,17 +215,9 @@ Next:
   docked Save footer always visible, and (b) auto-save after a successful Test connection / Test
   load-libraries. Also fixed a bug where saving before (re)loading Plex libraries could wipe the
   stored section mapping - BuildConfig now falls back to the previously saved section ids.
-- **xunit.v3 held at 3.2.x** (2026-12-06): xunit.v3 4.x defaults to Microsoft.Testing.Platform v2,
-  which errors under `dotnet test` in VSTest mode on the .NET 10 SDK. Moving to MTP mode would mean
-  migrating Core.Tests off xunit v2 too, and Avalonia.Headless.XUnit 12.2.1 is still built against
-  xunit.v3 3.2.2. Revisit when Avalonia's headless package moves to xunit.v3 4.x.
-
-## Backlog (next phase)
-
-- **Unify xunit versions across all test projects.** `PlexTool.App.Tests` uses xunit **v3** (required
-  by Avalonia.Headless.XUnit 12.0.5), while `PlexTool.Core.Tests` is still xunit **v2** (2.9.3). The
-  user does not want version mixing - migrate `PlexTool.Core.Tests` to xunit v3 next phase so the
-  whole solution is on one version.
+- **xunit.v3 4 everywhere** (2027-01-01), on Microsoft.Testing.Platform, with the headless window run by `UiHarness` from `avalonia-template`. Before, two versions were mixed.
+- **AwesomeAssertions instead of FluentAssertions 7** (2027-01-01): free, and still maintained.
+- **The app follows `avalonia-template`** (2027-01-01), no longer Klakr. The older notes below keep the old names of files and tabs.
 
 ## Known edges / TODO
 

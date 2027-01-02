@@ -1,4 +1,3 @@
-using FluentAssertions;
 using PlexTool.Core.Naming;
 using PlexTool.Core.Planning;
 using PlexTool.Core.Tests.TestSupport;
@@ -14,7 +13,7 @@ public class ImportPlannerTests
     [Fact]
     public void Movie_import_moves_media_into_the_year_folder_renamed()
     {
-        var fs = new InMemoryMediaFileSystem()
+        InMemoryMediaFileSystem fs = new InMemoryMediaFileSystem()
             .AddFile("/downloads/Enemy.2013.1080p/Enemy.2013.1080p.BluRay.mkv")
             .AddFile("/downloads/Enemy.2013.1080p/Enemy.2013.en.srt")
             .AddFile("/downloads/Enemy.2013.1080p/readme.nfo");
@@ -33,7 +32,7 @@ public class ImportPlannerTests
     [Fact]
     public void Movie_import_of_a_single_loose_file_works()
     {
-        var fs = new InMemoryMediaFileSystem().AddFile("/downloads/Avatar.2009.mkv");
+        InMemoryMediaFileSystem fs = new InMemoryMediaFileSystem().AddFile("/downloads/Avatar.2009.mkv");
 
         ImportPlan plan = ImportPlanner.PlanMovie(
             fs, "/downloads/Avatar.2009.mkv", "/srv/movies", Namer, "Avatar", 2009, MediaExts);
@@ -45,7 +44,7 @@ public class ImportPlannerTests
     [Fact]
     public void Movie_import_flags_a_second_video_as_a_collision()
     {
-        var fs = new InMemoryMediaFileSystem()
+        InMemoryMediaFileSystem fs = new InMemoryMediaFileSystem()
             .AddFile("/downloads/M/movie.mkv")
             .AddFile("/downloads/M/sample.mkv"); // both would target "Enemy (2013).mkv"
 
@@ -58,7 +57,7 @@ public class ImportPlannerTests
     [Fact]
     public void Movie_import_flags_collision_with_an_existing_library_file()
     {
-        var fs = new InMemoryMediaFileSystem()
+        InMemoryMediaFileSystem fs = new InMemoryMediaFileSystem()
             .AddFile("/downloads/Enemy/Enemy.2013.mkv")
             .AddFile("/srv/movies/Enemy (2013)/Enemy (2013).mkv"); // already there
 
@@ -70,7 +69,7 @@ public class ImportPlannerTests
     [Fact]
     public void Show_import_folders_episodes_by_parsed_season()
     {
-        var fs = new InMemoryMediaFileSystem()
+        InMemoryMediaFileSystem fs = new InMemoryMediaFileSystem()
             .AddFile("/downloads/Dexter.S01/Dexter.S01E01.mkv")
             .AddFile("/downloads/Dexter.S01/Dexter.S01E02.mkv")
             .AddFile("/downloads/Dexter.S01/Dexter.S01E01.en.srt");
@@ -88,7 +87,7 @@ public class ImportPlannerTests
     [Fact]
     public void Show_import_spans_multiple_seasons()
     {
-        var fs = new InMemoryMediaFileSystem()
+        InMemoryMediaFileSystem fs = new InMemoryMediaFileSystem()
             .AddFile("/downloads/Dexter/Dexter.S01E01.mkv")
             .AddFile("/downloads/Dexter/Dexter.S02E05.mkv");
 
@@ -101,7 +100,7 @@ public class ImportPlannerTests
     [Fact]
     public void Show_import_skips_files_without_a_season_episode()
     {
-        var fs = new InMemoryMediaFileSystem().AddFile("/downloads/Dexter/featurette.mkv");
+        InMemoryMediaFileSystem fs = new InMemoryMediaFileSystem().AddFile("/downloads/Dexter/featurette.mkv");
 
         ImportPlan plan = ImportPlanner.PlanShow(fs, "/downloads/Dexter", "/srv/shows", Namer, "Dexter", MediaExts);
 

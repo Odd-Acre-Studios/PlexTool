@@ -12,10 +12,10 @@ is no drive mapping, no elevation, and no UAC prompt. It replaces a set of Power
 
 ## Status
 
-All five workflow surfaces are built: Import, Rename / Normalize, Cleanup, Tools, Settings. See
+All five pages are built: Import, Rename, Cleanup, Tools, Settings. See
 `Docs/workplan.md` for the phase log and what is deferred.
 
-## The tabs
+## The pages
 
 - **Import** - move a staged item from the storage box's staging folder into the library: it builds
   the target folders, renames each file to Plex form, moves them as an instant server-side rename
@@ -38,7 +38,7 @@ skipped rather than clobbered.
 
 ## Your data stays yours
 
-- Non-secret settings live in `%APPDATA%\PlexTool\settings.json` - per-user, on your machine, never
+- Non-secret settings live in `%APPDATA%\PlexTool\App\settings.json` - per-user, on your machine, never
   in the repo.
 - Credentials (SSH password or key passphrase, Plex token) are stored in a **DPAPI-encrypted** file
   (`secrets.dat`) that only your Windows account on this machine can decrypt. Secrets are never
@@ -94,10 +94,12 @@ dotnet test
 ```
 Src/PlexTool.Core/     Pure logic - naming, planning, cleanup, path helpers, the IMediaFileSystem
                        abstraction. No UI or platform code. Fully unit-tested.
-Src/PlexTool.App/      Avalonia UI + all I/O (local + SFTP backends, services, view models, views).
+Src/PlexTool.Platform/ Everything that touches Windows, the disk or the network: files, SFTP, Plex, updates.
+Src/PlexTool.App/      Avalonia UI: the window, its pages, and the pretend server the tests and pictures use.
 Tests/PlexTool.Core.Tests/   xUnit tests for Core (against an in-memory IMediaFileSystem fake).
-Tests/PlexTool.App.Tests/    Headless Avalonia layout tests.
-Docs/                  DESIGN.md, TECHARCH.md, workplan.md.
+Tests/PlexTool.Platform.Tests/   Files, secrets and updates, in folders of their own.
+Tests/PlexTool.App.Tests/    The whole window, headless, with real clicks and keys against a pretend server.
+Docs/                  DESIGN.md, TECHARCH.md, workplan.md, HANDOFF.md.
 Scripts/               Bash helpers: setup.sh, check-repo.sh, run.sh, bump-version.sh.
 tools/RepoTools/       The small program setup.sh starts.
 .github/workflows/     CI - tests every push and PR, ships new versions to Releases.

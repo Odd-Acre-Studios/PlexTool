@@ -1,68 +1,63 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:PlexTool.App.ViewModels"
-        xmlns:views="using:PlexTool.App.Views"
+        xmlns:v="using:PlexTool.App.Views"
         x:Class="PlexTool.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Icon="/Assets/icon.ico"
         Title="{Binding Title}"
-        Width="960" Height="640"
-        MinWidth="720" MinHeight="480"
+        Icon="/Assets/icon.ico"
+        Width="1280" Height="800" MinWidth="900" MinHeight="560"
         WindowStartupLocation="CenterScreen">
-
-    <!-- App-wide keyboard shortcuts (work while the window is focused). Add more here as Tools grow. -->
     <Window.KeyBindings>
         <KeyBinding Gesture="Ctrl+M" Command="{Binding Tools.ScanMoviesCommand}" />
         <KeyBinding Gesture="Ctrl+T" Command="{Binding Tools.ScanShowsCommand}" />
+        <KeyBinding Gesture="Ctrl+OemComma" Command="{Binding OpenCommand}" CommandParameter="{Binding Settings}" />
     </Window.KeyBindings>
+    <Window.DataTemplates>
+        <DataTemplate x:DataType="vm:ImportPageViewModel"><v:ImportPageView /></DataTemplate>
+        <DataTemplate x:DataType="vm:RenameViewModel"><v:RenameView /></DataTemplate>
+        <DataTemplate x:DataType="vm:CleanupViewModel"><v:CleanupView /></DataTemplate>
+        <DataTemplate x:DataType="vm:ToolsViewModel"><v:ToolsView /></DataTemplate>
+        <DataTemplate x:DataType="vm:SettingsViewModel"><v:SettingsView /></DataTemplate>
+    </Window.DataTemplates>
+    <Window.Resources>
+        <DataTemplate x:Key="RailEntry" x:DataType="vm:PageViewModel">
+            <Button Classes="page" Classes.on="{Binding IsOpen}" ToolTip.Tip="{Binding Tip}" ToolTip.Placement="Right"
+                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}"
+                    AutomationProperties.Name="{Binding Title}">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Viewbox Width="18" Height="18">
+                        <Canvas Width="24" Height="24"><Path Classes="icon" Data="{Binding Icon}" /></Canvas>
+                    </Viewbox>
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+    </Window.Resources>
 
     <DockPanel>
-        <!-- Update banner: docked at the very top, shown only when a newer release exists. -->
-        <Border DockPanel.Dock="Top"
-                IsVisible="{Binding IsUpdateBannerVisible}"
-                Background="#1F6FEB" Padding="12,8">
-            <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-                <TextBlock Grid.Column="0"
-                           VerticalAlignment="Center"
-                           Foreground="White"
-                           Text="{Binding UpdateBannerText}" />
-                <Button Grid.Column="1" Margin="8,0,0,0"
-                        Content="Install"
-                        IsEnabled="{Binding CanInstallUpdate}"
-                        Command="{Binding InstallUpdateCommand}" />
-                <Button Grid.Column="2" Margin="8,0,0,0"
-                        Content="Skip this version"
-                        Command="{Binding SkipUpdateCommand}" />
-                <Button Grid.Column="3" Margin="8,0,0,0"
-                        Content="Later"
-                        Command="{Binding DismissUpdateCommand}" />
-            </Grid>
+        <Border DockPanel.Dock="Left" Classes="rail">
+            <DockPanel Margin="14,20,14,10">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="8,0,0,22">
+                    <Image Source="/Assets/icon.png" Width="26" Height="26" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <TextBlock Classes="appName" Text="{Binding Name}" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Bottom" Spacing="4">
+                    <Button x:Name="Version" Classes="version" Classes.ready="{Binding IsUpdateReady}" Content="{Binding VersionText}"
+                            Command="{Binding ClickVersionCommand}" ToolTip.Tip="{Binding VersionTip}" ToolTip.Placement="Right" />
+                    <ContentControl Content="{Binding Settings}" ContentTemplate="{StaticResource RailEntry}" />
+                </StackPanel>
+                <ScrollViewer>
+                    <ItemsControl ItemsSource="{Binding Pages}" ItemTemplate="{StaticResource RailEntry}" />
+                </ScrollViewer>
+            </DockPanel>
         </Border>
 
-        <Border Name="NoticeBar" DockPanel.Dock="Top" Background="#7A4B00" Padding="12,8"
-                IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-            <Grid ColumnDefinitions="*,Auto">
-                <TextBlock VerticalAlignment="Center" Foreground="White" TextWrapping="Wrap" Text="{Binding Notice}" />
-                <Button Grid.Column="1" Margin="8,0,0,0" Content="Close" Command="{Binding CloseNoticeCommand}" />
-            </Grid>
-        </Border>
+        <Panel>
+            <ContentControl Content="{Binding Page}" />
 
-        <TabControl Margin="8">
-            <TabItem Header="Import">
-                <views:ImportView DataContext="{Binding Import}" />
-            </TabItem>
-            <TabItem Header="Rename / Normalize">
-                <views:RenameView DataContext="{Binding Rename}" />
-            </TabItem>
-            <TabItem Header="Cleanup">
-                <views:CleanupView DataContext="{Binding Cleanup}" />
-            </TabItem>
-            <TabItem Header="Tools">
-                <views:ToolsView DataContext="{Binding Tools}" />
-            </TabItem>
-            <TabItem Header="Settings">
-                <views:SettingsView DataContext="{Binding Settings}" />
-            </TabItem>
-        </TabControl>
+            <!-- Messages stick to the top, over the page, so one coming or going never moves what is under the pointer. -->
+            <v:MessageBarView DataContext="{Binding Messages}" VerticalAlignment="Top" />
+        </Panel>
     </DockPanel>
 </Window>

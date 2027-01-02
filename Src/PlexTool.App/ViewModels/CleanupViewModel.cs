@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using PlexTool.App.Backends;
+using PlexTool.Platform;
 using PlexTool.App.Services;
 using PlexTool.Core;
 using PlexTool.Core.Cleanup;
@@ -26,16 +26,19 @@ public sealed record CleanupRow(string Path, string Status);
 /// symlink skipping, and optional prune-empty-parents. Preview lists what would be removed; Delete
 /// applies it. Nothing is removed until Delete.
 /// </summary>
-public sealed partial class CleanupViewModel : ViewModelBase
+public sealed partial class CleanupViewModel : PageViewModel
 {
+    private const string Bin = "M3 6h18 M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2 M6 6l1 14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-14 M10 11v6 M14 11v6";
+
     private readonly AppHost _host;
 
     public CleanupViewModel(AppHost host)
+        : base("Cleanup", Bin, "Remove folders with nothing in them.")
     {
         _host = host;
-        MinAgeMinutes = host.Settings.CleanupMinAgeMinutes;
-        PruneParents = host.Settings.CleanupPruneParents;
-        ExclusionsText = string.Join(Environment.NewLine, host.Settings.CleanupExclusions);
+        MinAgeMinutes = host.Settings.Current.CleanupMinAgeMinutes;
+        PruneParents = host.Settings.Current.CleanupPruneParents;
+        ExclusionsText = string.Join(Environment.NewLine, host.Settings.Current.CleanupExclusions);
     }
 
     [ObservableProperty]
@@ -78,7 +81,7 @@ public sealed partial class CleanupViewModel : ViewModelBase
         try
         {
             string root = ResolveRoot();
-            var minAge = TimeSpan.FromMinutes(Math.Max(0, MinAgeMinutes));
+            TimeSpan minAge = TimeSpan.FromMinutes(Math.Max(0, MinAgeMinutes));
             List<string> exclusions = SplitLines(ExclusionsText);
             bool prune = PruneParents;
 
@@ -90,7 +93,7 @@ public sealed partial class CleanupViewModel : ViewModelBase
                     IReadOnlyList<string> removable = EmptyFolderScanner.FindRemovable(
                         fs, root, DateTimeOffset.UtcNow, minAge, exclusions, prune);
 
-                    var built = new List<CleanupRow>(removable.Count);
+                    List<CleanupRow> built = new List<CleanupRow>(removable.Count);
                     int ok = 0, bad = 0;
 
                     if (execute)
@@ -139,7 +142,7 @@ public sealed partial class CleanupViewModel : ViewModelBase
     {
         if (Target == OperationTarget.Local)
             return new LocalMediaFileSystem();
-        return await _host.Ssh.ConnectAsync(_host.Settings, _host.Secrets);
+        return await _host.Server.ConnectAsync(_host.Settings.Current, _host.Secrets.Current);
     }
 
     private string ResolveRoot()
@@ -155,9 +158,9 @@ public sealed partial class CleanupViewModel : ViewModelBase
 
         string root = ServerFolder switch
         {
-            CleanupFolder.Movies => _host.Settings.RemoteMoviesPath,
-            CleanupFolder.Shows => _host.Settings.RemoteShowsPath,
-            CleanupFolder.Staging => _host.Settings.StagingPath,
+            CleanupFolder.Movies => _host.Settings.Current.RemoteMoviesPath,
+            CleanupFolder.Shows => _host.Settings.Current.RemoteShowsPath,
+            CleanupFolder.Staging => _host.Settings.Current.StagingPath,
             CleanupFolder.Custom => CustomPath.Trim(),
             _ => "",
         };

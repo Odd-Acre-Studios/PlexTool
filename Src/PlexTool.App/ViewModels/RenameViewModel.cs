@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using PlexTool.App.Backends;
+using PlexTool.Platform;
 using PlexTool.App.Services;
 using PlexTool.Core;
 using PlexTool.Core.Naming;
@@ -10,7 +10,7 @@ using PlexTool.Core.Planning;
 namespace PlexTool.App.ViewModels;
 
 /// <summary>One file in the rename preview, with a checkbox for whether to apply it.</summary>
-public sealed partial class RenameRowViewModel : ViewModelBase
+public sealed partial class RenameRowViewModel : ObservableObject
 {
     public RenameRowViewModel(RenameOp op)
     {
@@ -52,11 +52,14 @@ public sealed partial class RenameRowViewModel : ViewModelBase
 /// Plex form, in place. Preview shows every proposed change (and skips: already-correct, collision,
 /// no season/episode); Apply renames only the checked ones. Nothing is written until Apply.
 /// </summary>
-public sealed partial class RenameViewModel : ViewModelBase
+public sealed partial class RenameViewModel : PageViewModel
 {
+    private const string Pencil = "M12 20h9 M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z";
+
     private readonly AppHost _host;
 
-    public RenameViewModel(AppHost host) => _host = host;
+    public RenameViewModel(AppHost host)
+        : base("Rename", Pencil, "Give the files of a library the names Plex understands.") => _host = host;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLocal))]
@@ -100,7 +103,7 @@ public sealed partial class RenameViewModel : ViewModelBase
         {
             string root = ResolveRoot();
             IReadOnlySet<string> exts = ExtensionSet();
-            var namer = new PlexNamer(_host.Settings.NamingScheme);
+            PlexNamer namer = new PlexNamer(_host.Settings.Current.NamingScheme);
             MediaKind kind = Kind;
 
             IMediaFileSystem fs = await CreateFileSystemAsync();
@@ -129,7 +132,7 @@ public sealed partial class RenameViewModel : ViewModelBase
         if (IsBusy)
             return;
 
-        var toApply = Rows
+        List<(string SourcePath, string Target)> toApply = Rows
             .Where(r => r.IsSelected && r.Actionable && r.TargetPath is not null)
             .Select(r => (r.SourcePath, Target: r.TargetPath!))
             .ToList();
@@ -146,7 +149,7 @@ public sealed partial class RenameViewModel : ViewModelBase
         {
             string root = ResolveRoot();
             IReadOnlySet<string> exts = ExtensionSet();
-            var namer = new PlexNamer(_host.Settings.NamingScheme);
+            PlexNamer namer = new PlexNamer(_host.Settings.Current.NamingScheme);
             MediaKind kind = Kind;
 
             IMediaFileSystem fs = await CreateFileSystemAsync();
@@ -205,13 +208,13 @@ public sealed partial class RenameViewModel : ViewModelBase
     }
 
     private IReadOnlySet<string> ExtensionSet() =>
-        new HashSet<string>(_host.Settings.MediaExtensions, StringComparer.OrdinalIgnoreCase);
+        new HashSet<string>(_host.Settings.Current.MediaExtensions, StringComparer.OrdinalIgnoreCase);
 
     private async Task<IMediaFileSystem> CreateFileSystemAsync()
     {
         if (Target == OperationTarget.Local)
             return new LocalMediaFileSystem();
-        return await _host.Ssh.ConnectAsync(_host.Settings, _host.Secrets);
+        return await _host.Server.ConnectAsync(_host.Settings.Current, _host.Secrets.Current);
     }
 
     private string ResolveRoot()
@@ -225,7 +228,7 @@ public sealed partial class RenameViewModel : ViewModelBase
             return LocalRoot;
         }
 
-        string root = Kind == MediaKind.Movie ? _host.Settings.RemoteMoviesPath : _host.Settings.RemoteShowsPath;
+        string root = Kind == MediaKind.Movie ? _host.Settings.Current.RemoteMoviesPath : _host.Settings.Current.RemoteShowsPath;
         if (string.IsNullOrWhiteSpace(root))
             throw new InvalidOperationException(
                 $"Configure the {(Kind == MediaKind.Movie ? "Movies" : "Shows")} root in Settings first.");

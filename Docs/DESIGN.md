@@ -33,7 +33,7 @@ UAC prompt.
 4. **Configured, not hardcoded.** The server address, paths, Plex URL, and naming rules all live
    in settings. Nothing about one person's setup is baked into the binary.
 
-## The tabs
+## The pages
 
 ### Import (the main flow)
 Load the staging folder, pick a staged item, classify it (Movie with year, or Show - episodes

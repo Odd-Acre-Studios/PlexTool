@@ -1,29 +1,30 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-    <IsPackable>false</IsPackable>
-    <!-- Avalonia.Headless.XUnit 12.0.5 uses xunit v3, whose runner launches the test assembly as a
-         process - so this must be an executable (app host), not a library. -->
+    <TargetFramework>$(WindowsTfm)</TargetFramework>
+    <SupportedOSPlatformVersion>$(WindowsMinimum)</SupportedOSPlatformVersion>
+    <!-- xunit.v3 test projects are programs, run by Microsoft.Testing.Platform (see global.json). -->
     <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia.Headless.XUnit" Version="12.2.1" />
-    <PackageReference Include="FluentAssertions" Version="7.2.2" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
-    <PackageReference Include="xunit.v3" Version="3.2.2" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="Avalonia.Headless" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="AwesomeAssertions" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\Src\PlexTool.App\PlexTool.App.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\ShippedPackages.cs" />
+    <Content Include="..\Data\settings-0.1.3.json" Link="Data\settings-0.1.3.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

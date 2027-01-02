@@ -12,8 +12,18 @@ The list is in `Docs/workplan.md` under "To do". Done since 0.1.3, not released:
 | The update address is `Odd-Acre-Studios/PlexTool` | Velopack's own update check, as 0.1.0 and 0.1.2, at the old and at the new address: all find 0.1.3, and the package file answers at both |
 | Builds wait for each other instead of stopping one another | actionlint. Not yet seen on GitHub |
 | Secrets are looked for before each commit and over the whole history | The hook stops a planted made-up token; the history is clean |
-| A damaged `settings.json` or `secrets.dat` is kept and the window says so | `DamagedFileTests`, which failed on the released code: the file was gone. Also with the file held open by something else: it is not written over |
+| A damaged `settings.json` or `secrets.dat` is kept and the window says so | It failed on the released code: the file was gone. Now `EarlierVersionTests.DamagedFilesAreKeptAndToldAbout`; neither the message nor the log tells what was in them |
+| The window with its side rail and the Import page, from `avalonia-template`; the other pages as they were, inside it | `ImportPageTests`, `WindowTests`, `MessageTests`: real clicks and keys in a headless window, against a pretend server. 28 pictures, all looked at, taken by the published build |
+| Everything 0.1.3 saved is still there after the update | `EarlierVersionTests` reads a settings file the released code wrote, and secrets encrypted the way it did. The originals stay. When they can't be copied, nothing is saved and the next start tries again |
+| A second launch no longer installs a waiting update | `SetAutoApplyOnStartup(false)`; the update installs on quit. Tested against a stand-in, not yet in an installed copy |
 | MIT license and notices | Every package in the published build is named, and its license is in the folder `licenses` |
+
+## Next
+
+Matt looks at the window and the Import page first. After a yes: Rename, Cleanup, Tools and Settings in the same look, the "This app" card with "Skip this
+version" and Start with Windows, the portable copy, the rest of `repo-basics` with the template's `ci.yml`.
+
+Only an installed copy can prove: the update from 0.1.3 itself, installing on quit, the tray icon, and the Import page against the real server.
 
 ## Decisions
 
@@ -22,13 +32,18 @@ Older ones are in `Docs/workplan.md` under "Decisions log".
 - **The first two commits keep an example address from a home network**, `.gitleaks.toml` names them. There is no name, password or token in them,
   and rewriting the history of a public repo isn't worth it.
 
+- **The program stays `PlexTool.App.exe`**: the installed copies and CI know it by that name.
+- **Changed on the Import page**: a changed choice clears the old preview, each file says "Moved" or "Failed" afterward, an item that is gone from staging leaves the
+  list, and no empty movie folder is made when nothing will move.
+
 ## Tried and failed
 
 - **xunit.v3 4 with Avalonia.Headless.XUnit**: no tests are found. `avalonia-template` runs the headless session itself (`UiHarness`) instead.
 
 ## Used outside this folder
 
-- `%APPDATA%\PlexTool`: `settings.json`, and `secrets.dat`, which only the same Windows user on the same PC can read.
+- `%APPDATA%\PlexTool\App`: `settings.json`, `logs`, and `secrets.dat`, which only the same Windows user on the same PC can read. `Dev` beside it is for other copies.
+  0.1.3 had both files in `%APPDATA%\PlexTool`; they stay there.
 - `%LOCALAPPDATA%\PlexTool`: the installed app.
 - The user's storage server over SSH, and Plex over HTTP. Tests use neither.
 - The .NET 10 SDK. `Scripts/setup.sh` gets the small programs for the checks into `.tools/` and turns on the commit hook.

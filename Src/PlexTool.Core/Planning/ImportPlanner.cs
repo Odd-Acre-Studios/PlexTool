@@ -47,8 +47,8 @@ public static class ImportPlanner
         string name, int year, IReadOnlySet<string> mediaExtensions)
     {
         string movieFolder = fs.Combine(moviesRoot, namer.MovieFolder(name, year));
-        var files = new List<ImportFileOp>();
-        var claimed = new HashSet<string>(StringComparer.Ordinal);
+        List<ImportFileOp> files = new List<ImportFileOp>();
+        HashSet<string> claimed = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (MediaEntry media in CollectMedia(fs, source, mediaExtensions))
         {
@@ -67,9 +67,9 @@ public static class ImportPlanner
         string name, IReadOnlySet<string> mediaExtensions)
     {
         string showFolder = fs.Combine(showsRoot, namer.ShowFolder(name));
-        var files = new List<ImportFileOp>();
-        var seasonDirs = new HashSet<string>(StringComparer.Ordinal);
-        var claimed = new HashSet<string>(StringComparer.Ordinal);
+        List<ImportFileOp> files = new List<ImportFileOp>();
+        HashSet<string> seasonDirs = new HashSet<string>(StringComparer.Ordinal);
+        HashSet<string> claimed = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (MediaEntry media in CollectMedia(fs, source, mediaExtensions))
         {
@@ -104,7 +104,7 @@ public static class ImportPlanner
     /// <summary>Collects media files under <paramref name="source"/> (recursing folders; a single file is taken directly).</summary>
     private static List<MediaEntry> CollectMedia(IMediaFileSystem fs, string source, IReadOnlySet<string> mediaExtensions)
     {
-        var result = new List<MediaEntry>();
+        List<MediaEntry> result = new List<MediaEntry>();
 
         if (fs.DirectoryExists(source))
             Walk(fs, source, mediaExtensions, result);

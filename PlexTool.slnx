@@ -1,10 +1,15 @@
 <Solution>
   <Folder Name="/Src/">
-    <Project Path="Src/PlexTool.App/PlexTool.App.csproj" />
     <Project Path="Src/PlexTool.Core/PlexTool.Core.csproj" />
+    <Project Path="Src/PlexTool.Platform/PlexTool.Platform.csproj" />
+    <Project Path="Src/PlexTool.App/PlexTool.App.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/RepoTools/RepoTools.csproj" />
   </Folder>
   <Folder Name="/Tests/">
-    <Project Path="Tests/PlexTool.App.Tests/PlexTool.App.Tests.csproj" />
     <Project Path="Tests/PlexTool.Core.Tests/PlexTool.Core.Tests.csproj" />
+    <Project Path="Tests/PlexTool.Platform.Tests/PlexTool.Platform.Tests.csproj" />
+    <Project Path="Tests/PlexTool.App.Tests/PlexTool.App.Tests.csproj" />
   </Folder>
 </Solution>

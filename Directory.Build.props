@@ -1,19 +1,25 @@
 <Project>
-  <!--
-    Single source of truth for the app version. Inherited by every csproj in the repo.
-    Bump with Scripts/bump-version.sh. CI reads this value, tags v$(VersionPrefix),
-    and builds the Velopack release.
-  -->
+  <!-- The app's version, for every project. CI releases it once it is on main; raise it with Scripts/bump-version.sh. -->
   <PropertyGroup>
     <VersionPrefix>0.1.3</VersionPrefix>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>PlexTool</Product>
+    <Company>Odd Acre Studios</Company>
+    <!-- Where updates come from, and what a click on the version in the rail opens. -->
+    <AppRepositoryUrl>https://github.com/Odd-Acre-Studios/PlexTool</AppRepositoryUrl>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- The one Windows target. WindowsMinimum is the oldest Windows the app runs on (Windows 10, 2004). -->
+    <WindowsTfm>net10.0-windows10.0.26100.0</WindowsTfm>
+    <WindowsMinimum>10.0.19041.0</WindowsMinimum>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!--
-      Stops the .NET SDK appending "+<git-commit-hash>" to AssemblyInformationalVersion,
-      so any code reading the in-process informational version (an About box, logs, etc.)
-      sees a clean "0.1.0" instead of "0.1.0+a1b2c3d". Velopack's own package version comes
-      from the vpk pack invocation and is unaffected either way.
-    -->
-    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Makes the build enforce .editorconfig, "never var" above all. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Keeps the building machine's folders out of the shipped assemblies and symbols. -->
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
   </PropertyGroup>
 </Project>

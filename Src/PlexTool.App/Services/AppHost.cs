@@ -1,80 +1,133 @@
-using PlexTool.App.Backends;
+using System.Reflection;
+using PlexTool.App.Screens;
+using PlexTool.Core;
+using PlexTool.Core.Diagnostics;
+using PlexTool.Core.Settings;
+using PlexTool.Core.Updates;
+using PlexTool.Core.Windows;
+using PlexTool.Platform;
 
 namespace PlexTool.App.Services;
 
-/// <summary>
-/// Composition root. Owns the persisted configuration (non-secret <see cref="AppSettings"/>
-/// plus DPAPI-encrypted <see cref="Secrets"/>), the connection services, and the update poller.
-/// ViewModels take an <see cref="AppHost"/> and read/update state through it - they never touch
-/// the stores directly.
-/// </summary>
-public sealed class AppHost : IDisposable
+/// <summary>The outside world, as the app sees it. Tests and the demo swap these.</summary>
+/// <param name="Secrets">The file with the password, passphrase and token.</param>
+/// <param name="Pc">This PC's name.</param>
+public sealed record AppParts(ISettingsFile Settings, ISettingsFile Secrets, IMediaServer Server, IPlex Plex, IDiagSink Log, IUpdater Updater, IShellOpen Shell,
+    TimeProvider Time, string Pc = "");
+
+/// <summary>What the app runs on, wired by hand in one place.</summary>
+public sealed class AppHost : IWindowMemory, IUpdateMemory, IDisposable
 {
-    private readonly SettingsStore _settingsStore;
-    private readonly SecretStore _secretStore;
-    private readonly UpdateService _updates;
+    public const string Name = "PlexTool";
 
-    public AppHost() : this(AppPaths.BaseDirectory)
+    /// <summary>Given to Windows when encrypting. Files of every version so far were written with it, so it never changes.</summary>
+    public const string SecretsPurpose = "PlexTool.Secrets.v1";
+
+    private readonly IDiagSink _sink;
+    private readonly string _pc;
+
+    public AppHost(Copy copy, AppPaths? paths, AppParts parts)
     {
+        Copy = copy;
+        Paths = paths;
+        Server = parts.Server;
+        Plex = parts.Plex;
+        Shell = parts.Shell;
+        Time = parts.Time;
+        _pc = parts.Pc;
+        _sink = parts.Log;
+        Log = new DiagLog(parts.Log);
+        Log.AppStarted(Version, copy.ToString().ToLowerInvariant());
+        Settings = new SettingsKeeper<AppSettings>(parts.Settings, parts.Time);
+        if (Settings.Problem is { } problem)
+            Log.SettingsUnreadable(problem.Reason, problem.KeptAs);
+        Settings.SaveFailed += Log.SettingsNotSaved;
+        Secrets = new SettingsKeeper<Secrets>(parts.Secrets, parts.Time);
+        if (Secrets.Problem is { } secretsProblem)
+            Log.SecretsUnreadable(secretsProblem.KeptAs);
+        Secrets.SaveFailed += _ => Log.SecretsNotSaved();
+        Updates = new UpdateService(parts.Updater, parts.Time, Log, this);
     }
 
-    /// <summary>Tests give a folder of their own, so they never read the user's.</summary>
-    public AppHost(string folder)
-    {
-        _settingsStore = new SettingsStore(Path.Combine(folder, "settings.json"));
-        _secretStore = new SecretStore(Path.Combine(folder, "secrets.dat"));
+    public static string Version { get; } =
+        typeof(AppHost).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
 
-        Settings = _settingsStore.Load();
-        Secrets = _secretStore.Load();
-        Notice = string.Join("\n", new[]
+    /// <summary>The app's GitHub page, from Directory.Build.props.</summary>
+    public static string RepositoryUrl { get; } =
+        typeof(AppHost).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(data => data.Key == "AppRepositoryUrl").Value ?? "";
+
+    public Copy Copy { get; }
+
+    /// <summary>Null in the demo, which keeps nothing.</summary>
+    public AppPaths? Paths { get; }
+
+    public IMediaServer Server { get; }
+    public IPlex Plex { get; }
+    public IShellOpen Shell { get; }
+    public TimeProvider Time { get; }
+    public DiagLog Log { get; }
+    public SettingsKeeper<AppSettings> Settings { get; }
+
+    /// <summary>Never put these in a message, a log line or an error.</summary>
+    public SettingsKeeper<Secrets> Secrets { get; }
+
+    public UpdateService Updates { get; }
+
+    public string Title => Copy switch
+    {
+        Copy.Dev => Name + " (dev)",
+        Copy.Demo => Name + " (demo)",
+        _ => Name,
+    };
+
+    WindowPlacement? IWindowMemory.Window
+    {
+        get => Copy == Copy.Portable ? PcWindows.On(Settings.Current.WindowOnPcs, _pc) : Settings.Current.Window;
+        set => Settings.Change(settings => Copy == Copy.Portable && value is not null
+            ? settings with { WindowOnPcs = PcWindows.With(settings.WindowOnPcs, _pc, value) }
+            : settings with { Window = value });
+    }
+
+    string? IUpdateMemory.SkippedUpdate
+    {
+        get => Settings.Current.SkippedUpdateVersion;
+        set => Settings.Change(settings => settings with { SkippedUpdateVersion = value });
+    }
+
+    /// <summary>The user's app, with its data in the given folders.</summary>
+    /// <param name="earlierFolder">Where versions up to 0.1.3 kept everything, for every kind of copy.</param>
+    public static AppHost CreateReal(Copy copy, AppPaths paths, IUpdater updater, string earlierFolder)
+    {
+        string secretsPath = Path.Combine(paths.Root, ProtectedFile.NameFor(copy, Environment.MachineName, Environment.UserName));
+        ISettingsFile settings = new SettingsFile(paths.Settings, TimeProvider.System);
+        ISettingsFile secrets = new ProtectedFile(secretsPath, SecretsPurpose, TimeProvider.System);
+        try
         {
-            _settingsStore.Problem?.Tell("settings", "the standard ones"),
-            _secretStore.Problem?.Tell("saved password and Plex token", "none"),
-        }.OfType<string>());
-
-        // Built last so it can read Settings.SkippedUpdateVersion and call back into UpdateSettings.
-        _updates = new UpdateService(this);
+            EarlierData.BringAlong(copy, (Path.Combine(earlierFolder, "secrets.dat"), secretsPath), (Path.Combine(earlierFolder, "settings.json"), paths.Settings));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            settings = new HeldBackFile(error);
+            secrets = new HeldBackFile(error);
+        }
+        return new AppHost(copy, paths, new AppParts(settings, secrets, new SshService(), new PlexClient(),
+            new LogFile(Path.Combine(paths.Logs, Name.ToLowerInvariant() + ".log"), TimeProvider.System),
+            updater, new ShellOpen(), TimeProvider.System, Environment.MachineName));
     }
 
-    /// <summary>Connects to the media server over SSH/SFTP (auth wiring + host-key TOFU).</summary>
-    public SshService Ssh { get; } = new();
+    /// <summary>Made-up data that touches nothing real.</summary>
+    public static AppHost CreateDemo(AppParts? parts = null) => new(Copy.Demo, null, parts ?? new AppParts(
+        new MemorySettingsFile(PretendWorld.SetUp), new MemorySettingsFile(), new PretendServer(), new PretendPlex(),
+        new NoDiagSink(), new NoUpdater(), new ShellOpen(), TimeProvider.System));
 
-    /// <summary>Talks to the Plex server (list sections now; scan triggers in phase 4).</summary>
-    public PlexClient Plex { get; } = new();
-
-    /// <summary>What the user has to know about the saved files; empty when all is well.</summary>
-    public string Notice { get; }
-
-    /// <summary>App-wide, non-secret settings. Update via <see cref="UpdateSettings"/>.</summary>
-    public AppSettings Settings { get; private set; }
-
-    /// <summary>
-    /// The decrypted secrets, held in memory for the app's lifetime. Update via
-    /// <see cref="UpdateSecrets"/>. Never bind these directly into logs or error text.
-    /// </summary>
-    public Secrets Secrets { get; private set; }
-
-    /// <summary>Raised after <see cref="Settings"/> changes - fired on the caller's thread.</summary>
-    public event Action<AppSettings>? SettingsChanged;
-
-    /// <summary>Tracks the latest GitHub release and backs the main window's update banner.</summary>
-    public UpdateService Updates => _updates;
-
-    /// <summary>Persists new non-secret settings and notifies listeners.</summary>
-    public void UpdateSettings(AppSettings settings)
+    /// <summary>Saves what is left, then lets a downloaded update install.</summary>
+    public void Dispose()
     {
-        Settings = settings;
-        _settingsStore.Save(settings);
-        SettingsChanged?.Invoke(settings);
+        Settings.Dispose();
+        Secrets.Dispose();
+        Updates.OnQuit();
+        Updates.Dispose();
+        Log.AppStopped();
+        (_sink as IDisposable)?.Dispose();
     }
-
-    /// <summary>Persists new secrets to the DPAPI-encrypted store and updates the in-memory copy.</summary>
-    public void UpdateSecrets(Secrets secrets)
-    {
-        Secrets = secrets;
-        if (OperatingSystem.IsWindows())
-            _secretStore.Save(secrets);
-    }
-
-    public void Dispose() => _updates.Dispose();
 }

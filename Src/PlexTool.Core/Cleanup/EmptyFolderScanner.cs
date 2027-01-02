@@ -28,7 +28,7 @@ public static class EmptyFolderScanner
         IReadOnlyCollection<string> exclusions,
         bool pruneParents)
     {
-        var toRemove = new List<string>();
+        List<string> toRemove = new List<string>();
 
         foreach (MediaEntry child in fs.List(root))
             if (child.IsDirectory && !child.IsSymbolicLink)

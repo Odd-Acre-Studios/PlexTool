@@ -1,9 +1,10 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using PlexTool.App.Backends;
 using PlexTool.App.Services;
+using PlexTool.Core;
 using PlexTool.Core.Naming;
+using PlexTool.Core.Settings;
 
 namespace PlexTool.App.ViewModels;
 
@@ -13,14 +14,21 @@ namespace PlexTool.App.ViewModels;
 /// here and saved to the DPAPI-encrypted store; everything else goes to settings.json. The Save
 /// button is the single commit point - typing does not persist until Save is pressed.
 /// </summary>
-public sealed partial class SettingsViewModel : ViewModelBase
+public sealed partial class SettingsViewModel : PageViewModel
 {
+    private const string GearIcon =
+        "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09"
+        + "a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0-1.17-2.8H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.08-2.9l-.06-.06"
+        + "a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 2.8-1.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06"
+        + "a1.65 1.65 0 0 0 1.17 2.8H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z";
+
     private readonly AppHost _host;
 
     public SettingsViewModel(AppHost host)
+        : base("Settings", GearIcon, "The server, Plex, naming and cleanup. Ctrl+, opens it too.")
     {
         _host = host;
-        LoadFrom(host.Settings, host.Secrets);
+        LoadFrom(host.Settings.Current, host.Secrets.Current);
     }
 
     // ---- SSH ----
@@ -89,7 +97,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         try
         {
             (AppSettings settings, Secrets secrets) = BuildConfig();
-            SshTestResult result = await _host.Ssh.TestAsync(settings, secrets);
+            SshTestResult result = await _host.Server.TestAsync(settings, secrets);
 
             // On a first-ever connect, adopt the learned host key so it is persisted (TOFU).
             if (result.Ok && result.LearnedFingerprint is not null
@@ -138,8 +146,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 PlexSections.Add(section);
 
             // Re-select whatever was previously mapped, matching by section key.
-            SelectedMoviesSection = Find(_host.Settings.PlexMoviesSectionId);
-            SelectedShowsSection = Find(_host.Settings.PlexShowsSectionId);
+            SelectedMoviesSection = Find(_host.Settings.Current.PlexMoviesSectionId);
+            SelectedShowsSection = Find(_host.Settings.Current.PlexShowsSectionId);
 
             // Best-effort auto-map by type when nothing is selected yet.
             SelectedMoviesSection ??= PlexSections.FirstOrDefault(s => s.Type == "movie");
@@ -169,21 +177,27 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private void Save()
     {
         Persist();
-        SaveStatus = $"Saved at {DateTimeOffset.Now:HH:mm:ss}. Secrets are DPAPI-encrypted; settings are in settings.json.";
+        SaveStatus = _host.Settings.Problem is { KeptAs: null } || _host.Secrets.Problem is { KeptAs: null }
+            ? "Used for now, but not saved: the old file couldn't be read or renamed. Start PlexTool again to save."
+            : $"Saved at {DateTimeOffset.Now:HH:mm:ss}. Secrets are DPAPI-encrypted; settings are in settings.json.";
     }
 
     /// <summary>Commits the current form to the settings + secret stores. Used by Save and by the auto-save on a successful test.</summary>
     private void Persist()
     {
         (AppSettings settings, Secrets secrets) = BuildConfig();
-        _host.UpdateSettings(settings);
-        _host.UpdateSecrets(secrets);
+        _host.Settings.Change(_ => settings);
+        _host.Secrets.Change(_ => secrets);
+        // Now and not in a moment: the text beside the button says that it is saved.
+        _host.Settings.Flush();
+        _host.Secrets.Flush();
     }
 
     /// <summary>Reads the current form state into a settings + secrets pair.</summary>
     private (AppSettings, Secrets) BuildConfig()
     {
-        var settings = new AppSettings
+        // What this page doesn't edit, such as the window's place, stays as it is.
+        AppSettings settings = _host.Settings.Current with
         {
             SshHost = SshHost.Trim(),
             SshPort = SshPort,
@@ -198,19 +212,17 @@ public sealed partial class SettingsViewModel : ViewModelBase
             PlexMountPrefix = PlexMountPrefix.Trim(),
             PlexBaseUrl = PlexBaseUrl.Trim(),
             // Preserve a previously-saved mapping if the libraries have not been (re)loaded this session.
-            PlexMoviesSectionId = SelectedMoviesSection?.Key ?? _host.Settings.PlexMoviesSectionId,
-            PlexShowsSectionId = SelectedShowsSection?.Key ?? _host.Settings.PlexShowsSectionId,
+            PlexMoviesSectionId = SelectedMoviesSection?.Key ?? _host.Settings.Current.PlexMoviesSectionId,
+            PlexShowsSectionId = SelectedShowsSection?.Key ?? _host.Settings.Current.PlexShowsSectionId,
             StagingPath = StagingPath.Trim(),
             NamingScheme = NamingScheme,
             CleanupMinAgeMinutes = CleanupMinAgeMinutes,
             CleanupPruneParents = CleanupPruneParents,
             CleanupExclusions = SplitLines(CleanupExclusionsText),
             MediaExtensions = NormalizeExtensions(MediaExtensionsText),
-            // Preserve fields the Settings tab does not edit.
-            SkippedUpdateVersion = _host.Settings.SkippedUpdateVersion,
         };
 
-        var secrets = new Secrets
+        Secrets secrets = new Secrets
         {
             SshPassword = NullIfBlank(SshPassword),
             SshKeyPassphrase = NullIfBlank(SshKeyPassphrase),

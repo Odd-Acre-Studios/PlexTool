@@ -1,4 +1,3 @@
-using FluentAssertions;
 using PlexTool.Core.Naming;
 using PlexTool.Core.Planning;
 using PlexTool.Core.Tests.TestSupport;
@@ -34,11 +33,11 @@ public class RenamePlannerTests
     [Fact]
     public void Movies_rename_media_to_the_folder_name()
     {
-        var fs = new InMemoryMediaFileSystem()
+        InMemoryMediaFileSystem fs = new InMemoryMediaFileSystem()
             .AddFile("/movies/Enemy (2013)/Enemy.2013.1080p.mkv")
             .AddFile("/movies/Enemy (2013)/Enemy.2013.en.srt");
 
-        var ops = RenamePlanner.PlanMovies(fs, "/movies", MediaExts);
+        IReadOnlyList<RenameOp> ops = RenamePlanner.PlanMovies(fs, "/movies", MediaExts);
 
         ops.Should().HaveCount(2);
         ops.Single(o => o.SourceName.EndsWith(".mkv")).TargetName.Should().Be("Enemy (2013).mkv");
@@ -49,9 +48,9 @@ public class RenamePlannerTests
     [Fact]
     public void Movies_skip_files_already_named_correctly()
     {
-        var fs = new InMemoryMediaFileSystem().AddFile("/movies/Enemy (2013)/Enemy (2013).mkv");
+        InMemoryMediaFileSystem fs = new InMemoryMediaFileSystem().AddFile("/movies/Enemy (2013)/Enemy (2013).mkv");
 
-        var ops = RenamePlanner.PlanMovies(fs, "/movies", MediaExts);
+        IReadOnlyList<RenameOp> ops = RenamePlanner.PlanMovies(fs, "/movies", MediaExts);
 
         ops.Should().ContainSingle();
         ops[0].Status.Should().Be(RenameStatus.AlreadyCorrect);
@@ -61,11 +60,11 @@ public class RenamePlannerTests
     [Fact]
     public void Movies_flag_a_collision_instead_of_overwriting()
     {
-        var fs = new InMemoryMediaFileSystem()
+        InMemoryMediaFileSystem fs = new InMemoryMediaFileSystem()
             .AddFile("/movies/Enemy (2013)/Enemy.2013.mkv")     // would rename to "Enemy (2013).mkv"
             .AddFile("/movies/Enemy (2013)/Enemy (2013).mkv");  // ...but that already exists (different file)
 
-        var ops = RenamePlanner.PlanMovies(fs, "/movies", MediaExts);
+        IReadOnlyList<RenameOp> ops = RenamePlanner.PlanMovies(fs, "/movies", MediaExts);
 
         ops.Single(o => o.SourceName == "Enemy.2013.mkv").Status.Should().Be(RenameStatus.Collision);
         ops.Single(o => o.SourceName == "Enemy (2013).mkv").Status.Should().Be(RenameStatus.AlreadyCorrect);
@@ -74,12 +73,12 @@ public class RenamePlannerTests
     [Fact]
     public void Movies_ignore_non_media_files()
     {
-        var fs = new InMemoryMediaFileSystem()
+        InMemoryMediaFileSystem fs = new InMemoryMediaFileSystem()
             .AddFile("/movies/Enemy (2013)/Enemy.2013.mkv")
             .AddFile("/movies/Enemy (2013)/poster.jpg")
             .AddFile("/movies/Enemy (2013)/notes.txt");
 
-        var ops = RenamePlanner.PlanMovies(fs, "/movies", MediaExts);
+        IReadOnlyList<RenameOp> ops = RenamePlanner.PlanMovies(fs, "/movies", MediaExts);
 
         ops.Should().ContainSingle().Which.SourceName.Should().Be("Enemy.2013.mkv");
     }
@@ -87,12 +86,12 @@ public class RenamePlannerTests
     [Fact]
     public void Shows_rename_episodes_to_recommended_form()
     {
-        var fs = new InMemoryMediaFileSystem()
+        InMemoryMediaFileSystem fs = new InMemoryMediaFileSystem()
             .AddFile("/shows/Dexter/Season 01/Dexter.S01E01.1080p.mkv")
             .AddFile("/shows/Dexter/Season 01/Dexter.S01E01.en.srt")
             .AddFile("/shows/Dexter/Season 01/dexter 1x02 hdtv.mkv");
 
-        var ops = RenamePlanner.PlanShows(fs, "/shows", MediaExts, Namer);
+        IReadOnlyList<RenameOp> ops = RenamePlanner.PlanShows(fs, "/shows", MediaExts, Namer);
 
         ops.Single(o => o.SourceName.EndsWith("E01.1080p.mkv")).TargetName.Should().Be("Dexter - S01E01.mkv");
         ops.Single(o => o.SourceName.EndsWith("E01.en.srt")).TargetName.Should().Be("Dexter - S01E01.en.srt");
@@ -102,10 +101,10 @@ public class RenamePlannerTests
     [Fact]
     public void Shows_skip_files_without_a_season_episode_token()
     {
-        var fs = new InMemoryMediaFileSystem()
+        InMemoryMediaFileSystem fs = new InMemoryMediaFileSystem()
             .AddFile("/shows/Dexter/Season 01/behind the scenes.mkv");
 
-        var ops = RenamePlanner.PlanShows(fs, "/shows", MediaExts, Namer);
+        IReadOnlyList<RenameOp> ops = RenamePlanner.PlanShows(fs, "/shows", MediaExts, Namer);
 
         ops.Should().ContainSingle();
         ops[0].Status.Should().Be(RenameStatus.NoEpisodePattern);
@@ -115,10 +114,10 @@ public class RenamePlannerTests
     [Fact]
     public void Shows_legacy_scheme_uses_lowercase_token()
     {
-        var fs = new InMemoryMediaFileSystem().AddFile("/shows/Dexter/Season 01/Dexter.S01E01.mkv");
-        var legacy = new PlexNamer(NamingScheme.ScriptLegacy);
+        InMemoryMediaFileSystem fs = new InMemoryMediaFileSystem().AddFile("/shows/Dexter/Season 01/Dexter.S01E01.mkv");
+        PlexNamer legacy = new PlexNamer(NamingScheme.ScriptLegacy);
 
-        var ops = RenamePlanner.PlanShows(fs, "/shows", MediaExts, legacy);
+        IReadOnlyList<RenameOp> ops = RenamePlanner.PlanShows(fs, "/shows", MediaExts, legacy);
 
         ops[0].TargetName.Should().Be("Dexter s01e01.mkv");
     }

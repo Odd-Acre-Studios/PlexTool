@@ -24,7 +24,7 @@ public static class NameSanitizer
         if (string.IsNullOrWhiteSpace(input))
             throw new ArgumentException("Name is empty.", nameof(input));
 
-        var sb = new StringBuilder(input.Length);
+        StringBuilder sb = new StringBuilder(input.Length);
         foreach (char c in input)
         {
             // Illegal and control characters (incl. NUL/newline) become a space, so word
@@ -47,7 +47,7 @@ public static class NameSanitizer
 
     private static string CollapseWhitespace(string value)
     {
-        var sb = new StringBuilder(value.Length);
+        StringBuilder sb = new StringBuilder(value.Length);
         bool lastWasSpace = false;
         foreach (char c in value)
         {

@@ -10,7 +10,7 @@
             <Setter Property="Margin" Value="0,0,12,0" />
         </Style>
         <Style Selector="TextBlock.status">
-            <Setter Property="Foreground" Value="#8A8A8A" />
+            <Setter Property="Foreground" Value="{StaticResource QuietText}" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="0,4,0,0" />
         </Style>
@@ -52,7 +52,7 @@
         </StackPanel>
         <TextBlock DockPanel.Dock="Top" Classes="status" Margin="130,0,0,0" Text="{Binding StatusText}" />
 
-        <Border Margin="0,12,0,0" BorderBrush="#33808080" BorderThickness="1" CornerRadius="4">
+        <Border Margin="0,12,0,0" BorderBrush="{StaticResource DividerLine}" BorderThickness="1" CornerRadius="4">
             <ListBox ItemsSource="{Binding Rows}" Background="Transparent">
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:RenameRowViewModel">

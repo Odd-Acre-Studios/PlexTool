@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PlexTool.App.ViewModels"
-             xmlns:svc="using:PlexTool.App.Services"
+             xmlns:svc="using:PlexTool.Core"
              x:Class="PlexTool.App.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
 
@@ -16,12 +16,12 @@
             <Setter Property="Margin" Value="0,0,12,0" />
         </Style>
         <Style Selector="TextBlock.status">
-            <Setter Property="Foreground" Value="#8A8A8A" />
+            <Setter Property="Foreground" Value="{StaticResource QuietText}" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="0,4,0,0" />
         </Style>
         <Style Selector="TextBlock.hint">
-            <Setter Property="Foreground" Value="#8A8A8A" />
+            <Setter Property="Foreground" Value="{StaticResource QuietText}" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Margin" Value="0,0,0,6" />
@@ -81,7 +81,7 @@
             </Grid>
             <Grid Classes="row" ColumnDefinitions="140,*" IsVisible="{Binding UsesPrivateKey}">
                 <TextBlock Classes="label" Grid.Column="0" Text="Key passphrase" />
-                <TextBox Grid.Column="1" PasswordChar="●"
+                <TextBox Grid.Column="1" PasswordChar="&#x25CF;"
                          RevealPassword="{Binding ShowSecrets}"
                          PlaceholderText="(only if the key is encrypted)"
                          Text="{Binding SshKeyPassphrase}"
@@ -91,7 +91,7 @@
             <!-- Password field -->
             <Grid Classes="row" ColumnDefinitions="140,*" IsVisible="{Binding UsesPassword}">
                 <TextBlock Classes="label" Grid.Column="0" Text="Password" />
-                <TextBox Grid.Column="1" PasswordChar="●"
+                <TextBox Grid.Column="1" PasswordChar="&#x25CF;"
                          RevealPassword="{Binding ShowSecrets}"
                          Text="{Binding SshPassword}"
                          ToolTip.Tip="The SSH login password. Stored DPAPI-encrypted, never in settings.json or logs." />
@@ -172,7 +172,7 @@
             </Grid>
             <Grid Classes="row" ColumnDefinitions="140,*">
                 <TextBlock Classes="label" Grid.Column="0" Text="Plex token" />
-                <TextBox Grid.Column="1" PasswordChar="●"
+                <TextBox Grid.Column="1" PasswordChar="&#x25CF;"
                          RevealPassword="{Binding ShowSecrets}"
                          PlaceholderText="X-Plex-Token" Text="{Binding PlexToken}"
                          ToolTip.Tip="Your Plex X-Plex-Token. Treat it like a password. Stored DPAPI-encrypted. See 'How do I get this?' below." />
@@ -280,8 +280,8 @@
         </ScrollViewer>
 
         <!-- Sticky footer: always visible, in its own row so it never covers the content above. -->
-        <Border Grid.Row="1" x:Name="SaveFooter" Background="{DynamicResource SystemRegionBrush}"
-                BorderBrush="#33808080" BorderThickness="0,1,0,0" Padding="20,10">
+        <Border Grid.Row="1" x:Name="SaveFooter" Background="{StaticResource WindowSurface}"
+                BorderBrush="{StaticResource DividerLine}" BorderThickness="0,1,0,0" Padding="20,10">
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <Button Content="Save settings" Command="{Binding SaveCommand}" Padding="16,6"
                         ToolTip.Tip="Persist everything now. Note: a successful Test connection or Test / load libraries already saves automatically." />
