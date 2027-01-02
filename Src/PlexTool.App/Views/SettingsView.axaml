@@ -48,8 +48,8 @@
 
             <Grid Classes="row" ColumnDefinitions="140,*">
                 <TextBlock Classes="label" Grid.Column="0" Text="Host / IP" />
-                <TextBox Grid.Column="1" PlaceholderText="10.10.0.220" Text="{Binding SshHost}"
-                         ToolTip.Tip="Hostname or IP of the storage box, e.g. 10.10.0.220 or fileserver.local." />
+                <TextBox Grid.Column="1" PlaceholderText="192.0.2.10" Text="{Binding SshHost}"
+                         ToolTip.Tip="Hostname or IP of the storage box, e.g. 192.0.2.10 or fileserver.local." />
             </Grid>
             <Grid Classes="row" ColumnDefinitions="140,120">
                 <TextBlock Classes="label" Grid.Column="0" Text="Port" />
@@ -73,7 +73,7 @@
             <!-- Private key fields -->
             <Grid Classes="row" ColumnDefinitions="140,*,120" IsVisible="{Binding UsesPrivateKey}">
                 <TextBlock Classes="label" Grid.Column="0" Text="Private key" />
-                <TextBox Grid.Column="1" PlaceholderText="C:\Users\you\.ssh\id_ed25519"
+                <TextBox Grid.Column="1" PlaceholderText="C:\Users\someone\.ssh\id_ed25519"
                          Text="{Binding SshPrivateKeyPath}"
                          ToolTip.Tip="Path to your SSH private key file on this Windows machine. The matching public key must be in the server user's ~/.ssh/authorized_keys." />
                 <Button Grid.Column="2" Margin="8,0,0,0" Content="Browse..." Click="BrowseKey"
@@ -167,8 +167,8 @@
                        Text="The Plex Media Server itself, reached over HTTP (not SSH). PlexTool uses this only to trigger a library scan after an import." />
             <Grid Classes="row" ColumnDefinitions="140,*">
                 <TextBlock Classes="label" Grid.Column="0" Text="Base URL" />
-                <TextBox Grid.Column="1" PlaceholderText="http://10.10.0.220:32400" Text="{Binding PlexBaseUrl}"
-                         ToolTip.Tip="Plex address including port, e.g. http://10.10.0.220:32400 (no /web). If a plain-HTTP test is refused, set Plex Settings > Network > Secure connections to Preferred, not Required." />
+                <TextBox Grid.Column="1" PlaceholderText="http://192.0.2.10:32400" Text="{Binding PlexBaseUrl}"
+                         ToolTip.Tip="Plex address including port, e.g. http://192.0.2.10:32400 (no /web). If a plain-HTTP test is refused, set Plex Settings > Network > Secure connections to Preferred, not Required." />
             </Grid>
             <Grid Classes="row" ColumnDefinitions="140,*">
                 <TextBlock Classes="label" Grid.Column="0" Text="Plex token" />

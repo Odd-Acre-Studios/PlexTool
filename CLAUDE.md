@@ -8,7 +8,7 @@ persistence) is lifted directly from the Klakr project - keep the two in step.
 
 See `Docs/DESIGN.md` for product detail, `Docs/TECHARCH.md` for architecture, and
 `Docs/workplan.md` for the living build tracker (current phase, what is done, what is next,
-decisions log). This file is the quick orientation - read it first.
+decisions log). `Docs/HANDOFF.md` says where the work stands and how it was proved. This file is the quick orientation - read it first.
 
 ## Stack
 
@@ -158,7 +158,7 @@ might otherwise be re-litigated (or re-discovered the hard way) belongs there.
   are only tested. CI never commits.
 - The repo MUST be public for the in-app update check (unauthenticated `GithubSource`) to work.
 - The user handles all git adds/commits. The `origin` remote is
-  `https://github.com/matthewjenner/PlexTool.git`.
+  `https://github.com/Odd-Acre-Studios/PlexTool.git`.
 
 ## Gotchas
 

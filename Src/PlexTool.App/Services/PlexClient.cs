@@ -30,7 +30,7 @@ public sealed class PlexClient
     public async Task<PlexResult> GetSectionsAsync(string baseUrl, string? token, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(baseUrl))
-            return new PlexResult(false, "Enter the Plex base URL first (e.g. http://10.10.0.220:32400).", []);
+            return new PlexResult(false, "Enter the Plex base URL first (e.g. http://192.0.2.10:32400).", []);
 
         try
         {

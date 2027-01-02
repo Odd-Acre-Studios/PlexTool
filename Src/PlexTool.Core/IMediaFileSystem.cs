@@ -13,7 +13,7 @@ namespace PlexTool.Core;
 /// </remarks>
 public interface IMediaFileSystem
 {
-    /// <summary>A short human label for the backend, e.g. "Local" or "user@10.10.0.220". Never a secret.</summary>
+    /// <summary>A short human label for the backend, e.g. "Local" or "user@192.0.2.10". Never a secret.</summary>
     string Description { get; }
 
     /// <summary>The path separator this backend uses (<c>\</c> local, <c>/</c> remote).</summary>

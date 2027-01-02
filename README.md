@@ -81,6 +81,7 @@ Two things worth knowing:
 ## Build & run
 
 ```bash
+./Scripts/setup.sh           # once per clone: the secret scan before each commit, and its tools
 dotnet build
 dotnet run --project Src/PlexTool.App
 dotnet test
@@ -97,7 +98,8 @@ Src/PlexTool.App/      Avalonia UI + all I/O (local + SFTP backends, services, v
 Tests/PlexTool.Core.Tests/   xUnit tests for Core (against an in-memory IMediaFileSystem fake).
 Tests/PlexTool.App.Tests/    Headless Avalonia layout tests.
 Docs/                  DESIGN.md, TECHARCH.md, workplan.md.
-Scripts/               Bash helpers: run.sh, bump-version.sh.
+Scripts/               Bash helpers: setup.sh, check-repo.sh, run.sh, bump-version.sh.
+tools/RepoTools/       The small program setup.sh starts.
 .github/workflows/     CI - tests every push and PR, ships new versions to Releases.
 ```
 
@@ -112,3 +114,7 @@ publishes a self-contained win-x64 build, packs it with Velopack, and creates th
 ```
 
 The repo must be public for the in-app update check to work.
+
+## License
+
+MIT, see [LICENSE](LICENSE). What the app ships from others is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

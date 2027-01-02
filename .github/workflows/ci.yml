@@ -15,7 +15,27 @@ on:
 permissions:
   contents: read
 
+# A running build is never stopped for a newer one: that could cut a release in half. The newer one waits, and is itself replaced if a
+# still newer one comes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  checks:
+    name: Secrets and scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the whole history, for the secret scan
+      - uses: actions/setup-dotnet@v6 # setup.sh starts a small C# program
+        with:
+          global-json-file: global.json
+      - run: ./Scripts/setup.sh
+      - run: ./Scripts/check-repo.sh
+
   test:
     runs-on: windows-latest
     steps:
@@ -31,7 +51,7 @@ jobs:
   # Only for a push to main or a manual run on main, and only once the jobs above have passed. One at a time: a second run
   # waits, then finds the version released. The tag goes on the commit that was tested, not on whatever main is by then.
   release:
-    needs: test
+    needs: [checks, test]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: windows-latest
     permissions:
@@ -63,11 +83,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tag="${{ steps.version.outputs.TAG }}"
-          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
+          if answer=$(gh release view "$tag" --json tagName 2>&1); then
               echo "Release $tag already exists - nothing to do."
               echo "SKIP=true"  >> "$GITHUB_OUTPUT"
-          else
+          elif [[ "$answer" == "release not found" ]]; then
               echo "SKIP=false" >> "$GITHUB_OUTPUT"
+          else
+              # No connection, a rate limit, a bad token: none of them says that the release is missing.
+              echo "GitHub did not say whether $tag is released, so nothing is decided: $answer" >&2
+              exit 1
           fi
 
       - uses: actions/setup-dotnet@v6

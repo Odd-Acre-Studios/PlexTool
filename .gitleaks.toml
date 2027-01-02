@@ -1,0 +1,96 @@
+# What may not be in this repo: secrets, and anything that gives away a person or a computer. Apps made from this template are public.
+# Checked before each commit (.githooks/pre-commit) and over the whole history (Scripts/check-repo.sh, in CI).
+# Stand-ins that are fine: example.com, 192.0.2.1, %USERPROFILE%, someone@example.com.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "non-placeholder-url"
+description = "A web address that isn't on the list below. Add it there if the app really needs it"
+regex = '''(?i)\b(?:https?|wss?)://(?:[^\s/@"'<>]+@)?([a-z0-9][a-z0-9.-]*)'''
+secretGroup = 1
+keywords = ["http", "ws"]
+
+  [[rules.allowlists]]
+  description = "Stand-ins, this computer, and sites the code and its docs name"
+  regexTarget = "secret"
+  regexes = [
+    '''(?i)^(.+\.)?example(\.com|\.org|\.net|\.invalid)?$''',
+    '''(?i)^localhost$''',
+    '''(?i)^127\.0\.0\.1$''',
+    '''(?i)^(.+\.)?github\.com$''',
+    '''(?i)^(.+\.)?microsoft\.com$''',
+    '''(?i)^aka\.ms$''',
+    '''(?i)^(.+\.)?nuget\.org$''',
+    '''(?i)^(.+\.)?w3\.org$''',
+    '''(?i)^scripts\.sil\.org$''',
+    '''^192\.0\.2\.\d{1,3}$''',
+  ]
+
+[[rules]]
+id = "user-folder-path"
+description = "Someone's own folder on Windows: write %USERPROFILE% or %APPDATA%"
+regex = '''(?i)\b[a-z]:[\\/]+users[\\/]+([a-z0-9._-]+)'''
+secretGroup = 1
+keywords = ["users"]
+
+  [[rules.allowlists]]
+  description = "Folders every Windows has, and stand-ins"
+  regexTarget = "secret"
+  regexes = ['''(?i)^(public|default|example|someone|user|username|name)\.?$''']
+
+[[rules]]
+id = "mac-home-folder"
+description = "Someone's own folder on a Mac or Linux: write ~"
+regex = '''(?:^|[\s"'`=(])/(?:Users|home)/([A-Za-z0-9._-]+)'''
+secretGroup = 1
+keywords = ["/users/", "/home/"]
+
+  [[rules.allowlists]]
+  description = "Stand-ins, and the folder on GitHub's computers"
+  regexTarget = "secret"
+  regexes = ['''(?i)^(shared|example|someone|user|username|runner)$''']
+
+[[rules]]
+id = "lan-address"
+description = "An address on someone's own network: use 127.0.0.1 or 192.0.2.1"
+regex = '''\b((?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3})\b'''
+secretGroup = 1
+keywords = ["10.", "192.168.", "172."]
+
+  [[rules.allowlists]]
+  description = "Versions of Windows and its SDK, which look the same"
+  regexTarget = "secret"
+  regexes = ['''^10\.0\.\d{5}\.\d+$''']
+
+[[rules]]
+id = "email-address"
+description = "An email address: use someone@example.com"
+regex = '''(?i)\b[a-z0-9._%+-]+@([a-z0-9.-]+\.[a-z]{2,})\b'''
+secretGroup = 1
+keywords = ["@"]
+
+  [[rules.allowlists]]
+  description = "Stand-ins: anyone at example.com, and \"someone\" anywhere"
+  regexTarget = "match"
+  regexes = ['''(?i)@(.+\.)?example(\.com|\.org|\.net|\.invalid)$''', '''(?i)^someone@''']
+
+[[allowlists]]
+description = "This file names what it looks for"
+paths = ['''^\.gitleaks\.toml$''']
+
+[[allowlists]]
+description = "Other people's licenses, word for word"
+targetRules = ["non-placeholder-url", "email-address"]
+paths = ['''^Notices/''', '''-OFL\.txt$''']
+
+[[allowlists]]
+description = "These tests prove that the log hides personal details, so they need some that look real"
+targetRules = ["non-placeholder-url", "user-folder-path", "mac-home-folder", "lan-address", "email-address"]
+paths = ['''^Tests/[^/]+\.Core\.Tests/LogRedactorTests\.cs$''']
+
+[[allowlists]]
+description = "The first versions used a home network address as an example. Looked at on 2027-01-01: no name, password or token. Newer commits use stand-ins"
+targetRules = ["non-placeholder-url", "user-folder-path", "lan-address"]
+commits = ["59abfa4aa5fb2d5ecbb167eff93690a26e597aa9", "dcffbffca9a88a065b48fbb4850a52a9d12299e4"]

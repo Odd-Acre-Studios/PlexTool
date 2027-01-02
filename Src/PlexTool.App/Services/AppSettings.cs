@@ -22,7 +22,7 @@ public sealed record AppSettings
 {
     // ---- SSH / media server connection (non-secret parts) ----
 
-    /// <summary>Server hostname or IP (e.g. "10.10.0.220"). Empty until configured.</summary>
+    /// <summary>Server hostname or IP (e.g. "192.0.2.10"). Empty until configured.</summary>
     public string SshHost { get; init; } = "";
 
     /// <summary>SSH port. Defaults to 22.</summary>
@@ -68,7 +68,7 @@ public sealed record AppSettings
 
     // ---- Plex server (for scan triggers) ----
 
-    /// <summary>Plex base URL (e.g. "http://10.10.0.220:32400"). Empty until configured.</summary>
+    /// <summary>Plex base URL (e.g. "http://192.0.2.10:32400"). Empty until configured.</summary>
     public string PlexBaseUrl { get; init; } = "";
 
     /// <summary>The Plex library section id mapped to Movies (from /library/sections). Null until mapped.</summary>

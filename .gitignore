@@ -21,3 +21,6 @@ Thumbs.db
 secrets.dat
 *.secrets.json
 settings.local.json
+
+# Tools for this repo only (see Scripts/setup.sh)
+.tools/

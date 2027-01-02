@@ -5,12 +5,29 @@ boundary: check off done items, refresh **Current state**, and append to the **D
 **Known edges** / **Backlog**. This file plus `CLAUDE.md` are the source of truth - a decision
 recorded here should not need to live in anyone's head or local notes. ASCII punctuation only.
 
-## Open bugs
+## To do
 
-- [ ] **The release check takes any error for "not released yet"** (found 2027-01-01). In `.github/workflows/ci.yml`, the step that runs
-  `gh release view` hides its output and treats every failure as "no such release". If GitHub can't be reached for a moment, the job builds
-  a version that is already out. Carry on only when the error is "release not found"; for any other error, print it and stop. Keep the
-  step's other rules, and check the file with actionlint.
+From the handoff of 2027-01-01. What was proved and how is in `Docs/HANDOFF.md`.
+
+Fixed on 2027-01-01:
+
+- [x] **The release check took any error for "not released yet".** Only "release not found" counts now; anything else stops the job.
+- [x] **The update address** is `Odd-Acre-Studios/PlexTool`, in the code, the docs and the links.
+- [x] **A running build is never stopped for a newer one**; one that hasn't started is replaced (`concurrency` in `ci.yml`).
+- [x] **Secret scanning**: a hook before each commit, and the whole history in CI.
+- [x] **The MIT license**, Odd Acre Studios, with notices for what ships.
+- [x] **`Docs/HANDOFF.md`**.
+- [ ] **A damaged settings file silently becomes the defaults**, and so do damaged saved secrets. Keep the broken file beside the new one and
+  tell the user. Never log what is in it.
+
+Next:
+
+- [ ] **The shared app standard** (`~/.claude/stack/avalonia.md`): move onto `avalonia-template`, part by part. First the window with its side rail
+  and the Import page; the rest after Matt has seen that.
+- [ ] **A waiting build gives way to a newer one** (second half of the build queue). Comes with the template's `ci.yml`.
+- [ ] **A second launch can close the open app before it saves**, when a downloaded update waits: Velopack installs it at the next launch and first
+  ends every running copy. Needs `.SetAutoApplyOnStartup(false)` in `Program.cs`, together with installing on quit, and no
+  `ApplyUpdatesAndRestart`, which ends the app on the spot. All three come with the template's updates part.
 
 ## Current state
 
@@ -106,7 +123,7 @@ recorded here should not need to live in anyone's head or local notes. ASCII pun
 ## Phases
 
 ### P0 - Scaffold + infra + update path  [DONE]
-- [x] git init + `origin` = matthewjenner/PlexTool
+- [x] git init + `origin` = Odd-Acre-Studios/PlexTool (moved there on 2027-01-01)
 - [x] Solution + 3 projects (Core, App, Core.Tests) mirroring Klakr
 - [x] Directory.Build.props (single VersionPrefix, starts at 0.1.0), .gitignore
 - [x] Scripts/run.sh + bump-version.sh

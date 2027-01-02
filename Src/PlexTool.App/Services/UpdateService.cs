@@ -17,7 +17,7 @@ namespace PlexTool.App.Services;
 /// </remarks>
 public sealed class UpdateService : IDisposable
 {
-    private const string GitHubRepoUrl = "https://github.com/matthewjenner/PlexTool";
+    private const string GitHubRepoUrl = "https://github.com/Odd-Acre-Studios/PlexTool";
     private static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan PollInterval = TimeSpan.FromHours(1);
 
