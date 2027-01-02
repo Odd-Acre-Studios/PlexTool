@@ -11,5 +11,6 @@
     <Project Path="Tests/PlexTool.Core.Tests/PlexTool.Core.Tests.csproj" />
     <Project Path="Tests/PlexTool.Platform.Tests/PlexTool.Platform.Tests.csproj" />
     <Project Path="Tests/PlexTool.App.Tests/PlexTool.App.Tests.csproj" />
+    <Project Path="Tests/RepoTools.Tests/RepoTools.Tests.csproj" />
   </Folder>
 </Solution>

@@ -24,3 +24,6 @@ settings.local.json
 
 # Tools for this repo only (see Scripts/setup.sh)
 .tools/
+
+# What Scripts/pack.sh makes
+artifacts/

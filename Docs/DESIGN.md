@@ -24,7 +24,7 @@ UAC prompt.
 
 1. **Preview before apply.** Every operation computes a plan and shows it (old -> new, or "would
    create", or "would remove") before touching anything. This is the universal `-WhatIf` the
-   scripts each had, made consistent and visual.
+   scripts each had, made consistent and visual. On Import the preview is there but optional (2027-01-02).
 2. **Safe by construction.** Renames happen in place so Plex keeps watched state and artwork.
    Collisions are detected and skipped, not overwritten. Cleanup honors a min-age gate so an
    in-progress transfer is never swept.
@@ -40,11 +40,11 @@ Load the staging folder, pick a staged item, classify it (Movie with year, or Sh
 auto-parsed from filenames), and PlexTool builds the correct target folders, renames each file to
 Plex form, moves them into the library as an **instant server-side rename** (staging and library
 share the filesystem, so no upload), optionally removes the emptied source folder, then asks Plex
-to scan just that path. Preview shows every move first. **Import also does what the old "New
+to scan just that path. Preview, which is optional, shows every move first. **Import also does what the old "New
 Structure" step did** - it creates the folder tree as part of importing, which is why standalone
 folder creation is not a separate tab.
 
-### Rename / Normalize
+### Rename
 Rename media in a chosen root to the Plex form. Two uses: tidy a freshly added item, or bulk
 **normalize an existing library** to the recommended naming. Always a preview first, with a
 per-file checkbox to choose what to apply; applies as in-place renames. Server or local.
@@ -52,17 +52,19 @@ per-file checkbox to choose what to apply; applies as in-place renames. Server o
 ### Cleanup
 Sweep empty folders (a server library root, staging, a custom path, or a local folder) deepest-first,
 with the script's safety knobs: min-age, wildcard name exclusions, symlink skip, optional
-prune-empty-parents. Empty folders only, never files. Preview first.
+prune-empty-parents. Empty folders only, never files. Preview first: only what it listed is
+deleted, and only if it is still empty by then.
 
 ### Tools
 Quick one-off actions: manual Plex scans (Movies via Ctrl+M, Shows via Ctrl+T), test the SSH and
-Plex connections, and open the config folder. This is the home for keypress utilities.
+Plex connections, and open the settings folder. This is the home for keypress utilities. The scans are in the tray menu too.
 
 ### Settings
 The single place to configure the SSH connection (host/port/user, key or password, Test button),
 the split/unified topology and the storage->mount path mapping, remote Movies/Shows/staging paths,
 the Plex URL + token (Test, list sections, map Movies/Shows), the naming scheme, and cleanup
-defaults. Secrets are entered here and stored DPAPI-encrypted.
+defaults. Every change is saved at once. Secrets are entered here and stored DPAPI-encrypted. The "This app" card at the end has the
+version, updates, the app's folders, and Start with Windows.
 
 ## Naming
 

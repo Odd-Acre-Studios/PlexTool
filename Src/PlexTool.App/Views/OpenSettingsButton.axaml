@@ -1,0 +1,8 @@
+<Button xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PlexTool.App.ViewModels"
+        xmlns:v="using:PlexTool.App.Views"
+        x:Class="PlexTool.App.Views.OpenSettingsButton"
+        Name="OpenSettings" Classes="main" Content="Open Settings" ToolTip.Tip="Opens the Settings page. Ctrl+, does too."
+        Command="{Binding $parent[v:MainWindow].((vm:MainWindowViewModel)DataContext).OpenCommand}"
+        CommandParameter="{Binding $parent[v:MainWindow].((vm:MainWindowViewModel)DataContext).Settings}" />

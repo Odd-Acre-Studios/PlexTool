@@ -41,11 +41,12 @@ Src/PlexTool.App/       Avalonia app. The program is PlexTool.App.exe; installed
    ViewModels/, Views/          MainWindow with the side rail + one page each
    Screens/                     PretendServer, PretendWorld, and every state --screenshot takes a picture of
    Theme/Darkroom.axaml         Every color and control style. The only file with color values.
-Tests/                  Core, Platform and App (headless window, real clicks and keys). xunit.v3, AwesomeAssertions.
+Tests/                  Core, Platform, App (headless window, real clicks and keys) and RepoTools. xunit.v3, AwesomeAssertions.
 Tests/Data/             settings-0.1.3.json, written by the released 0.1.3. Never edit it.
 parts.txt               Which version of each shared part this app is on (avalonia-template, Parts/README.md).
 Docs/                   DESIGN.md, TECHARCH.md, workplan.md, HANDOFF.md.
-Scripts/                Bash helpers - setup.sh, check-repo.sh, run.sh, bump-version.sh.
+Scripts/                setup, build, test, run, check-repo, pack, release-check, bump-version. Each says at its top what it does.
+tools/RepoTools/        What the scripts parse and decide, in C#.
 .github/workflows/      ci.yml - tests every push and PR; ships a new version via Velopack.
 Directory.Build.props   Single source of truth for the app version. Package versions: Directory.Packages.props.
 ```
@@ -53,12 +54,9 @@ Directory.Build.props   Single source of truth for the app version. Package vers
 ## Build & run
 
 ```bash
-dotnet restore
-dotnet build
-dotnet run --project Src/PlexTool.App
-dotnet test
-
-./Scripts/run.sh            # clean + build + run (optional: Debug|Release arg)
+./Scripts/build.sh
+./Scripts/test.sh           # every test project at once; no window opens
+./Scripts/run.sh            # a dev copy with its own settings; -- --demo for pretend data
 ```
 
 ## Core principle: Core stays pure, App does I/O
@@ -84,18 +82,19 @@ than clobber.
   filesystem - no upload), optionally removes the emptied source, then triggers a path-scoped Plex
   scan (`ToPlexPath`-translated). **Import absorbed the old "New Structure" tab** - it builds the
   tree as part of importing; standalone empty-folder creation was dropped.
-- **Rename / Normalize** (`RenameViewModel`, `RenamePlanner`) - scan a Movies/Shows library and
+- **Rename** (`RenameViewModel`, `RenamePlanner`) - scan a Movies/Shows library and
   rename media in place toward Plex form (`Movie (Year).ext`, `Show - S01E01.ext`). In-place only
   (SFTP `RenameFile` / local `File.Move`, never copy-then-delete) so Plex keeps watched state.
   Per-row select; the bulk normalize pass. Server or Local.
 - **Cleanup** (`CleanupViewModel`, `EmptyFolderScanner`) - remove empty folders deepest-first with a
   min-age gate, wildcard name exclusions, symlink skip, and optional prune-empty-parents. Empty
-  folders only, never files. Server (Movies/Shows/Staging/Custom) or Local.
+  folders only, never files. Deletes only what the preview listed and is still empty. Server (Movies/Shows/Staging/Custom) or Local.
 - **Tools** (`ToolsViewModel`) - quick one-off actions: manual Plex scans (Ctrl+M / Ctrl+T via
-  window `KeyBindings`), Test SSH, Test Plex, Open config folder. This is the home for utility
+  window `KeyBindings`, and in the tray menu), test the server, test Plex, open the settings folder. This is the home for utility
   actions - see "Add a Tools utility" below.
 - **Settings** (`SettingsViewModel`) - SSH, split/unified topology + path mapping, remote paths,
-  staging, Plex + library mapping, naming, cleanup defaults, and the encrypted secrets.
+  staging, Plex + library mapping, naming, cleanup defaults, the encrypted secrets, and the "This app" card. Every change saves at
+  once; there is no Save button.
 
 **Deferred (see workplan):** watch/monitor modes (auto-import, continuous cleanup) and
 local->remote upload import (staging is remote, so import is a rename today, not an upload).
@@ -123,7 +122,8 @@ local->remote upload import (staging is remote, so import is a rename today, not
 - **ASCII punctuation only** in all UI text, code, comments, and docs. No em-dashes, en-dashes,
   or unicode ellipsis - write "-" and "...". Text that reads as machine-generated is a defect here.
 - **Preview before apply**: no operation mutates the filesystem (local or remote) without first
-  showing the computed plan for confirmation.
+  showing the computed plan for confirmation. One exception: on Import the preview is optional, and
+  Import can be pressed right away (Matt, 2027-01-02).
 - **In-place renames**: never copy-then-delete to rename; it makes Plex treat the file as new
   and can drop watched state. Use SFTP `RenameFile` / local `File.Move`.
 - **Threading**: SFTP/SSH and long transfers run off the UI thread; marshal progress and state
@@ -150,14 +150,14 @@ might otherwise be re-litigated (or re-discovered the hard way) belongs there.
 ## Releasing / versioning (identical to Klakr)
 
 - Version lives in `Directory.Build.props` as a single `<VersionPrefix>`.
-- `./Scripts/bump-version.sh` (default Patch; pass `Minor`/`Major`) bumps it. Do this whenever a
+- `./Scripts/bump-version.sh` (the last number; pass `Minor` or `Major`) bumps it. Do this whenever a
   feature or behavior change is complete and will ship, ideally in the same commit. Do NOT bump
   for docs, comments, or refactors with no user-visible effect - a push without a bump is
   tested but deliberately releases nothing (CI skips when the release already exists), so docs commits do not clutter the
   release list.
 - Push to `main`: `.github/workflows/ci.yml` always tests, then reads the version, skips if the
-  `vX.Y.Z` release already exists, else publishes win-x64 self-contained + `vpk pack --packId
-  PlexTool --mainExe PlexTool.App.exe` + creates the GitHub release. Plain pushes without a bump
+  `vX.Y.Z` release already exists, else runs `Scripts/pack.sh` (installer, update package, portable zip) and creates the GitHub
+  release. Plain pushes without a bump
   are only tested. CI never commits.
 - The repo MUST be public for the in-app update check (unauthenticated `GithubSource`) to work.
 - The user handles all git adds/commits. The `origin` remote is
@@ -178,8 +178,8 @@ might otherwise be re-litigated (or re-discovered the hard way) belongs there.
   `settings.ToPlexPath(scanPath)` so the split-topology mount prefix is used.
 - **ScrollViewer padding**: never put `Padding` on a `ScrollViewer` - it is excluded from the scroll
   extent, so the bottom padding's worth of content becomes unreachable (this caused the Settings
-  footer overlap). Put the padding/margin on the inner content instead. `SettingsLayoutTests` guards this.
-- **New page = 4 wiring points**: a view model deriving from `PageViewModel`, a view, its `DataTemplate` in `MainWindow.axaml`, and its place in
+  footer overlap of old). Put the padding/margin on the inner content instead. `SettingsLayoutTests` guards this.
+- **New page = 4 wiring points**: a view model deriving from `WorkPageViewModel` (or `FolderPageViewModel` for a page with a preview of a folder), a view, its `DataTemplate` in `MainWindow.axaml`, and its place in
   `Pages` in `MainWindowViewModel`. Then its states in `Screens/ScreenState.cs`, so that `--screenshot` takes its pictures.
 - **Old data**: up to 0.1.3 both files were in `%APPDATA%\PlexTool` itself. `EarlierData` copies them into `App` (or the `Data` folder of a portable copy) at the
   first start and leaves the originals. `EarlierVersionTests` guards this. A dev copy uses `Dev` and starts empty.
@@ -206,12 +206,12 @@ trailing slashes, or traversal/injection attempts. Rules:
 ## Common tasks
 
 - **Add an app-wide setting**: add a property to `AppSettings` (non-secret) or `Secrets`
-  (sensitive), surface it in the Settings view model, persist via `_host.Settings.Change(...)` or
-  `_host.Secrets.Change(...)`.
+  (sensitive), add it to `SettingsViewModel` and to its list `InSettings` or
+  `InSecrets`, and to `Filled`: that saves it.
 - **Add a media operation backend method**: extend `IMediaFileSystem` in Core, implement in both
   `LocalMediaFileSystem` and `SftpMediaFileSystem`, and in the in-memory test fake.
-- **Add a Tools utility (quick action)**: add a `[RelayCommand]` method to `ToolsViewModel` (set
-  `Result` with the outcome), a button in `ToolsView.axaml`, and optionally a `<KeyBinding>` in
+- **Add a Tools utility (quick action)**: add a `[RelayCommand]` method to `ToolsViewModel` (tell
+  the outcome with `Tell`, which uses the message bar), a button in `ToolsView.axaml`, and optionally a `<KeyBinding>` in
   `MainWindow.axaml`'s `<Window.KeyBindings>`. This is the intended home for keypress utilities.
 - **Cut a release**: `./Scripts/bump-version.sh`, commit, push to `main`.
 
@@ -221,7 +221,7 @@ trailing slashes, or traversal/injection attempts. Rules:
 - Don't hardcode the server IP, paths, username, or any credential.
 - Don't pull UI/SSH/filesystem dependencies into `PlexTool.Core`.
 - Don't rename by copy-then-delete (breaks Plex watched state).
-- Don't mutate the filesystem without a preview/confirm step.
+- Don't mutate the filesystem without a preview/confirm step. Only on Import is the preview optional.
 - Don't let `Move` overwrite - collisions are surfaced and skipped, never clobbered.
 - Don't put `Padding` on a `ScrollViewer` (see gotchas).
 - Don't add FluentAssertions back (8.x has a paid license).

@@ -16,9 +16,7 @@
         <StackPanel x:Name="Setup" Grid.Row="1" IsVisible="{Binding NeedsSetup}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="420">
             <TextBlock Classes="heading" Text="First, say where your media is" HorizontalAlignment="Center" />
             <TextBlock Classes="quiet" TextAlignment="Center" Text="Import needs the server's address and its staging folder, where new downloads wait. Both are in Settings." />
-            <Button x:Name="OpenSettings" Classes="main" Content="Open Settings" HorizontalAlignment="Center"
-                    DataContext="{Binding $parent[v:MainWindow].DataContext}" x:DataType="vm:MainWindowViewModel"
-                    Command="{Binding OpenCommand}" CommandParameter="{Binding Settings}" ToolTip.Tip="Opens the Settings page. Ctrl+, does too." />
+            <v:OpenSettingsButton HorizontalAlignment="Center" />
         </StackPanel>
 
         <Grid Grid.Row="1" ColumnDefinitions="2*,16,3*" IsVisible="{Binding !NeedsSetup}">

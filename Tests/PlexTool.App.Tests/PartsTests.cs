@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PlexTool.App.Screens;
 using PlexTool.App.ViewModels;
 using PlexTool.App.Views;
 using PlexTool.App.Services;
@@ -15,6 +16,8 @@ namespace PlexTool.App.Tests;
 /// <summary>The shared parts inside the running app.</summary>
 public sealed class PartsTests
 {
+    private const string NoSwitch = "This app was made without Start with Windows.";
+
     private static WindowPlacement? Saved(UiHarness ui) => ui.Host.Settings.Current.Window;
 
     [Fact]
@@ -112,6 +115,88 @@ public sealed class PartsTests
     });
 
     [Fact]
+    public Task AVersionCanBeSkippedAndAskedForAgain() => TestApp.Run(() =>
+    {
+        using UiHarness ui = new(installed: true);
+        ui.Updater.Offered = "1.4.0";
+        ui.Click(ui.RailEntry("Settings"));
+        ui.Named<Button>("SkipUpdate").IsEffectivelyVisible.Should().BeFalse();
+        ui.ClickOn("CheckForUpdates");
+        ui.ClickOn("SkipUpdate");
+        ui.Host.Settings.Current.SkippedUpdateVersion.Should().Be("1.4.0");
+        ((string)ui.Named<Button>("Version").Content!).Should().StartWith("Version ");
+
+        ui.ClickOn("CheckForUpdates");
+        ui.Named<Button>("SkipUpdate").IsEffectivelyVisible.Should().BeTrue();
+        ui.Host.Settings.Current.SkippedUpdateVersion.Should().BeNull();
+    });
+
+    [Fact]
+    public Task TheCardChecksForUpdatesAndOnlyInstalledCopiesCan() => TestApp.Run(() =>
+    {
+        using UiHarness ui = new(installed: true);
+        ui.Click(ui.RailEntry("Settings"));
+        ui.ClickOn("CheckForUpdates");
+        ui.Named<TextBlock>("UpdateText").Text.Should().Be("This is the newest version.");
+
+        using UiHarness dev = new();
+        dev.Click(dev.RailEntry("Settings"));
+        dev.Named<Button>("CheckForUpdates").IsEffectivelyEnabled.Should().BeFalse();
+    });
+
+    [Fact(Skip = NoSwitch, SkipType = typeof(AppHost), SkipUnless = nameof(AppHost.OffersStartWithWindows))]
+    public Task StartWithWindowsFollowsTheSwitch() => TestApp.Run(() =>
+    {
+        using UiHarness ui = new(installed: true);
+        ui.Click(ui.RailEntry("Settings"));
+        ToggleSwitch start = ui.Named<ToggleSwitch>("StartWithWindows");
+        start.IsChecked.Should().BeFalse("it is off until the user wants it");
+        ui.ClickOn("StartWithWindows");
+        ui.AutoStart.IsOn.Should().BeTrue();
+        ui.ClickOn("StartWithWindows");
+        ui.AutoStart.IsOn.Should().BeFalse();
+    });
+
+    [Fact(Skip = NoSwitch, SkipType = typeof(AppHost), SkipUnless = nameof(AppHost.OffersStartWithWindows))]
+    public Task AFailedStartWithWindowsIsToldAndTheSwitchGoesBack() => TestApp.Run(() =>
+    {
+        using UiHarness ui = new(installed: true);
+        ui.AutoStart.Failure = new UnauthorizedAccessException("Blocked by policy.");
+        ui.Click(ui.RailEntry("Settings"));
+        ui.ClickOn("StartWithWindows");
+
+        ui.Messages.Should().ContainSingle().Which.Should().Contain("Blocked by policy.");
+        ui.Named<ToggleSwitch>("StartWithWindows").IsChecked.Should().BeFalse();
+    });
+
+    [Fact(Skip = NoSwitch, SkipType = typeof(AppHost), SkipUnless = nameof(AppHost.OffersStartWithWindows))]
+    public Task TheCardSaysWhenStartWithWindowsCannotWork() => TestApp.Run(() =>
+    {
+        using UiHarness blocked = new(installed: true);
+        blocked.AutoStart.Turn(true);
+        blocked.AutoStart.IsBlockedByWindows = true;
+        blocked.Click(blocked.RailEntry("Settings"));
+        blocked.Named<TextBlock>("StartWithWindowsHelp").Text.Should().Contain("Task Manager");
+
+        using UiHarness portable = new(portable: true);
+        portable.Click(portable.RailEntry("Settings"));
+        portable.Named<ToggleSwitch>("StartWithWindows").IsEffectivelyEnabled.Should().BeFalse();
+        portable.Named<TextBlock>("StartWithWindowsHelp").Text.Should().Be("Only an installed copy can start with Windows.");
+    });
+
+    [Fact]
+    public Task AnAppWithoutStartWithWindowsHasNoSwitch() => TestApp.Run(() =>
+    {
+        using UiHarness ui = new();
+        Window window = new() { Content = new ThisAppView { DataContext = new ThisAppViewModel(
+            new ThisApp("App", "1.0.0", false, null, null, OffersStartWithWindows: false), ui.Host.Updates, ui.Shell, null, ui.Host.Log, ui.Running.Model.Messages) } };
+        window.Show();
+        ui.Settle();
+        window.GetVisualDescendants().OfType<ToggleSwitch>().Should().OnlyContain(control => !control.IsEffectivelyVisible);
+        window.Close();
+    });
+
+    [Fact]
     public Task APortableCopyRemembersTheWindowOnEachPc() => TestApp.Run(() =>
     {
         string? file = MoveTo(null, "DESK", new PixelPoint(210, 120));
@@ -136,7 +221,7 @@ public sealed class PartsTests
     public Task TheTrayMenuShowsTheWindowOpensSettingsAndQuits() => TestApp.Run(() =>
     {
         using UiHarness ui = new();
-        Texts(ui).Should().Equal("Show PlexTool (dev)", "Settings", "Quit");
+        Texts(ui).Should().Equal("Show PlexTool (dev)", "Scan the movies", "Scan the shows", "Settings", "Quit");
         ui.Window.WindowState = WindowState.Minimized;
         Choose(ui, "Settings");
         ui.Window.WindowState.Should().Be(WindowState.Normal);
@@ -146,6 +231,20 @@ public sealed class PartsTests
         ui.Window.Closed += (_, _) => closed = true;
         Choose(ui, "Quit");
         closed.Should().BeTrue();
+    });
+
+    [Theory]
+    [InlineData("Scan the movies", "3")]
+    [InlineData("Scan the shows", "7")]
+    public Task AScanFromTheTrayShowsTheWindowWithTheAnswer(string action, string section) => TestApp.Run(() =>
+    {
+        using UiHarness ui = new(settings: PretendWorld.SetUp);
+        ui.Window.WindowState = WindowState.Minimized;
+        Choose(ui, action);
+
+        ui.Window.WindowState.Should().Be(WindowState.Normal);
+        ui.World.Plex.Scans.Should().Equal((section, null));
+        ui.Messages.Should().Equal("Plex library scan triggered.");
     });
 
     [Fact]
@@ -168,7 +267,6 @@ public sealed class PartsTests
             RunOnce(paths, app =>
             {
                 app.Model.Settings.SshHost = "a.example.com";
-                app.Model.Settings.SaveCommand.Execute(null);
             });
             RunOnce(paths, app => app.Model.Settings.SshHost.Should().Be("a.example.com"));
 

@@ -1,74 +1,112 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PlexTool.App.ViewModels"
+             xmlns:v="using:PlexTool.App.Views"
+             xmlns:core="using:PlexTool.Core"
              x:Class="PlexTool.App.Views.RenameView"
              x:DataType="vm:RenameViewModel">
-
     <UserControl.Styles>
-        <Style Selector="TextBlock.label">
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="0,0,12,0" />
-        </Style>
-        <Style Selector="TextBlock.status">
-            <Setter Property="Foreground" Value="{StaticResource QuietText}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Margin" Value="0,4,0,0" />
+        <!-- The whole row is the checkbox, and it is lit while it is picked. -->
+        <Style Selector="Border.pick"><Setter Property="Background" Value="Transparent" /></Style>
+        <Style Selector="Border.pick:pointerover"><Setter Property="Background" Value="{StaticResource PointedSurface}" /></Style>
+        <Style Selector="Border.pick.on"><Setter Property="Background" Value="{StaticResource PickedSurface}" /></Style>
+        <Style Selector="Border.pick > CheckBox">
+            <Setter Property="Padding" Value="10,7,14,7" />
+            <Setter Property="Margin" Value="14,0,0,0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         </Style>
     </UserControl.Styles>
 
-    <DockPanel Margin="20">
-        <TextBlock DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,4"
-                   Text="Rename / Normalize" />
-        <TextBlock DockPanel.Dock="Top" Classes="status" Margin="0,0,0,10"
-                   Text="Scan a library and rename media in place toward Plex form. Movies become 'Folder Name.ext'; episodes become 'Show - S01E01.ext'. In-place renames keep Plex watched state. Nothing changes until you click Apply." />
-
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto">
-            <TextBlock Classes="label" Grid.Row="0" Grid.Column="0" Text="Location" />
-            <ComboBox Grid.Row="0" Grid.Column="1" HorizontalAlignment="Left" MinWidth="200" Margin="0,4"
-                      ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}"
-                      ToolTip.Tip="Server = the storage box over SSH, using the Movies/Shows roots from Settings. Local = a folder on this machine." />
-
-            <TextBlock Classes="label" Grid.Row="1" Grid.Column="0" Text="Library" />
-            <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" MinWidth="200" Margin="0,4"
-                      ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}"
-                      ToolTip.Tip="Movie = the Movies library (rename to the folder name). Show = the Shows library (rename to Show - S01E01)." />
-
-            <TextBlock Classes="label" Grid.Row="2" Grid.Column="0" Text="Local root"
-                       IsVisible="{Binding IsLocal}" />
-            <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="*,Auto" Margin="0,4"
-                  IsVisible="{Binding IsLocal}">
-                <TextBox Grid.Column="0" PlaceholderText="library root to scan" Text="{Binding LocalRoot}" />
-                <Button Grid.Column="1" Margin="8,0,0,0" Content="Browse..." Click="BrowseLocalRoot" />
-            </Grid>
-        </Grid>
-
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="130,10,0,0">
-            <Button Content="Preview" Command="{Binding PreviewCommand}" IsEnabled="{Binding !IsBusy}"
-                    ToolTip.Tip="Scan and list every proposed rename. No changes are made." />
-            <Button Content="Apply selected" Command="{Binding ApplyCommand}" IsEnabled="{Binding !IsBusy}"
-                    ToolTip.Tip="Rename the checked files in place." />
-            <Button Content="Select all" Command="{Binding SelectAllCommand}" />
-            <Button Content="Select none" Command="{Binding SelectNoneCommand}" />
+    <Grid RowDefinitions="Auto,Auto,16,*" Margin="24,20,24,16">
+        <StackPanel Spacing="4" Margin="0,0,0,16">
+            <TextBlock Text="{Binding Title}" Classes="title" />
+            <TextBlock Text="{Binding Tip}" Classes="quiet" />
         </StackPanel>
-        <TextBlock DockPanel.Dock="Top" Classes="status" Margin="130,0,0,0" Text="{Binding StatusText}" />
 
-        <Border Margin="0,12,0,0" BorderBrush="{StaticResource DividerLine}" BorderThickness="1" CornerRadius="4">
-            <ListBox ItemsSource="{Binding Rows}" Background="Transparent">
-                <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:RenameRowViewModel">
-                        <Grid ColumnDefinitions="Auto,80,*">
-                            <CheckBox Grid.Column="0" Margin="0,0,8,0"
-                                      IsChecked="{Binding IsSelected}"
-                                      IsEnabled="{Binding Actionable}" />
-                            <TextBlock Grid.Column="1" VerticalAlignment="Center"
-                                       Text="{Binding StatusText}" FontWeight="SemiBold" Opacity="0.8" />
-                            <TextBlock Grid.Column="2" VerticalAlignment="Center"
-                                       Text="{Binding Change}" FontFamily="Consolas, monospace"
-                                       TextWrapping="NoWrap" />
-                        </Grid>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+        <Border x:Name="Choices" Grid.Row="1" Classes="card" IsEnabled="{Binding IsIdle}">
+            <StackPanel Spacing="12">
+                <WrapPanel ItemSpacing="28" LineSpacing="12">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="label" Text="WHERE" />
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button x:Name="Server" Classes="filter" Classes.on="{Binding IsServer}" Content="Server" Command="{Binding ChooseTargetCommand}" CommandParameter="{x:Static vm:OperationTarget.Server}"
+                                    ToolTip.Tip="The library on your media server, in the folder that Settings names." />
+                            <Button x:Name="ThisPc" Classes="filter" Classes.on="{Binding IsLocal}" Content="This PC" Command="{Binding ChooseTargetCommand}" CommandParameter="{x:Static vm:OperationTarget.Local}"
+                                    ToolTip.Tip="A library in a folder of this PC, or of a drive connected to it." />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="label" Text="LIBRARY" />
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button x:Name="Movies" Classes="filter" Classes.on="{Binding IsMovies}" Content="Movies" Command="{Binding ChooseCommand}" CommandParameter="{x:Static core:MediaKind.Movie}"
+                                    ToolTip.Tip="Each file gets the name of the folder it is in, such as Night Train (2019).mkv." />
+                            <Button x:Name="Shows" Classes="filter" Classes.on="{Binding IsShows}" Content="Shows" Command="{Binding ChooseCommand}" CommandParameter="{x:Static core:MediaKind.Show}"
+                                    ToolTip.Tip="Each episode gets the show's name with its season and episode, such as Harbor Lights - S01E02.mkv." />
+                        </StackPanel>
+                    </StackPanel>
+                </WrapPanel>
+                <DockPanel IsVisible="{Binding IsLocal}">
+                    <Button x:Name="Browse" DockPanel.Dock="Right" Margin="8,0,0,0" Content="Browse..." Click="BrowseLocalRoot" ToolTip.Tip="Pick the folder that has the movies or shows in it." />
+                    <TextBox x:Name="LocalRoot" Text="{Binding LocalRoot}" PlaceholderText="Such as D:\Media\Movies" AutomationProperties.Name="Folder on this PC"
+                             ToolTip.Tip="The folder that has one folder for each movie or show in it." />
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="Preview" Content="Preview" MinHeight="40" Command="{Binding PreviewCommand}" ToolTip.ShowOnDisabled="True"
+                            ToolTip.Tip="Lists every file with its new name. Changes nothing." />
+                    <Button x:Name="Rename" Classes="main" Content="{Binding RenameText}" Command="{Binding RenameCommand}" ToolTip.ShowOnDisabled="True"
+                            ToolTip.Tip="Gives the picked files their new names. Nothing is ever replaced. Make a preview first." />
+                </StackPanel>
+            </StackPanel>
         </Border>
-    </DockPanel>
+
+        <Border Grid.Row="3" Classes="well">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="14,8,14,6" MinHeight="26" IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0" IsVisible="{Binding HasRows}">
+                        <TextBlock x:Name="Picked" Classes="help" Text="{Binding PickedText}" VerticalAlignment="Center" />
+                        <Button x:Name="PickAll" Classes="small" Content="All" Command="{Binding PickAllCommand}" AutomationProperties.Name="Pick all" ToolTip.ShowOnDisabled="True"
+                                ToolTip.Tip="Picks every file that can be renamed." />
+                        <Button x:Name="PickNone" Classes="small" Content="None" Command="{Binding PickNoneCommand}" AutomationProperties.Name="Pick none" ToolTip.ShowOnDisabled="True"
+                                ToolTip.Tip="Clears every checkbox, so you can pick just a few. Try a small batch first." />
+                    </StackPanel>
+                    <TextBlock x:Name="Summary" Classes="quiet" Text="{Binding Summary}" VerticalAlignment="Center" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Summary}" />
+                </DockPanel>
+                <Panel>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" Margin="24" MaxWidth="420">
+                        <StackPanel.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="!HasRows" />
+                                <Binding Path="Summary" Converter="{x:Static StringConverters.IsNullOrEmpty}" />
+                            </MultiBinding>
+                        </StackPanel.IsVisible>
+                        <TextBlock x:Name="Hint" Classes="quiet" TextAlignment="Center" Text="{Binding Hint}" />
+                        <v:OpenSettingsButton HorizontalAlignment="Center" IsVisible="{Binding NeedsSetup}" />
+                    </StackPanel>
+                    <ScrollViewer x:Name="Files" IsVisible="{Binding HasRows}" IsEnabled="{Binding IsIdle}">
+                        <ItemsControl ItemsSource="{Binding Rows}" AutomationProperties.Name="Files">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RenameRowViewModel">
+                                    <Border Classes="pick" Classes.on="{Binding IsPicked}">
+                                        <CheckBox IsChecked="{Binding IsPicked}" IsEnabled="{Binding CanRename}" AutomationProperties.Name="{Binding Title}">
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Right" Classes="pill" Classes.good="{Binding IsGood}" Classes.warning="{Binding IsWarning}" Margin="12,0,0,0">
+                                                    <TextBlock Text="{Binding StateText}" />
+                                                </Border>
+                                                <StackPanel Spacing="1">
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                                    <TextBlock Text="{Binding Detail}" Foreground="{StaticResource QuietText}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </CheckBox>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Panel>
+            </DockPanel>
+        </Border>
+    </Grid>
 </UserControl>

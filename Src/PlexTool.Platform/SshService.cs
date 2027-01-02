@@ -58,23 +58,22 @@ public sealed class SshService : IMediaServer
                     foreach (ISftpFile f in client.ListDirectory(settings.RemoteMoviesPath))
                         if (f.Name is not ("." or ".."))
                             count++;
-                    extra = $" Movies path reachable ({count} entries).";
+                    extra = $" The movies folder has {count} {(count == 1 ? "entry" : "entries")} in it.";
                 }
 
                 client.Disconnect();
 
                 string trustNote = string.IsNullOrWhiteSpace(settings.SshHostKeyFingerprint)
-                    ? " Host key trusted on first use."
+                    ? " Its key is trusted from now on."
                     : "";
-                return new SshTestResult(true, "Connected successfully." + trustNote + extra, learned, false);
+                return new SshTestResult(true, "Connected to the server." + trustNote + extra, learned, false);
             }
             catch (Exception) when (mismatch)
             {
                 return new SshTestResult(
                     false,
-                    "Host key does NOT match the trusted fingerprint - connection refused. This can mean the "
-                    + "server changed, or a possible man-in-the-middle. Clear the saved fingerprint in settings "
-                    + "only if you are certain the server legitimately changed.",
+                    "The server's key isn't the one from the first connection, so nothing was sent. Either the server was set up again, or something "
+                    + "else is answering in its place. Only if you know why it changed: press Forget beside the key in Settings.",
                     learned,
                     true);
             }

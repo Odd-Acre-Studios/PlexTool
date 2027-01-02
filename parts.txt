@@ -1,16 +1,16 @@
 # Which version of each shared part this app is on. See Parts/README.md in avalonia-template.
 command-line none Left out when the app was made.
 logs 2
-look 2
+look 3
 messages 1
-portable none Not yet: CI makes only the installer. The app itself already keeps a portable copy in Data.
-repo-basics none Not yet: the hook, the checks and the licenses are in, the template's ci.yml and version check are not.
+portable 1
+repo-basics 2
 screens 1
 secrets 1
 settings 2
 single-instance 1
-start-with-windows none Not yet: its switch is on the "This app" card.
-this-app-card none Not yet: comes with the rest of the move, after Matt says yes to the window.
+start-with-windows 2
+this-app-card 2
 tray 2
 updates 2
 window-placement 1

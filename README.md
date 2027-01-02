@@ -2,8 +2,8 @@
 
 A Windows desktop app for prepping media and importing it onto a home Plex server. It builds the
 correct folder structure, renames files to Plex's naming convention, moves them into the library,
-sweeps up empty folders, and triggers a Plex scan - with a preview of every change before it
-happens, and no plaintext credentials on disk.
+sweeps up empty folders, and triggers a Plex scan - with a preview of the changes before they
+happen, and no plaintext credentials on disk.
 
 The Plex library lives on a Linux server (in a split rack: a file server holds the media, a
 separate Plex box mounts it). PlexTool talks to the storage box directly over SSH/SFTP, so there
@@ -20,21 +20,22 @@ All five pages are built: Import, Rename, Cleanup, Tools, Settings. See
 - **Import** - move a staged item from the storage box's staging folder into the library: it builds
   the target folders, renames each file to Plex form, moves them as an instant server-side rename
   (same filesystem, no upload), optionally removes the emptied source folder, and triggers a Plex
-  scan of just that path. Preview shows every move first.
-- **Rename / Normalize** - scan a Movies or Shows library and rename media in place toward Plex form
-  (`Movie (Year).ext`, `Show - S01E01.ext`). Per-row checkboxes, Select all/none. In-place renames
+  scan of just that path. Preview, which is optional, shows every move first.
+- **Rename** - scan a Movies or Shows library and rename media in place toward Plex form
+  (`Movie (Year).ext`, `Show - S01E01.ext`). Per-row checkboxes, All and None. In-place renames
   keep Plex watched state. This is the bulk "normalize my existing library" pass.
-- **Cleanup** - sweep a folder (Movies / Shows / Staging / Custom / Local) for empty directories:
+- **Cleanup** - sweep a folder (Staging, Movies, Shows, any other on the server, or one on this PC) for empty directories:
   deepest-first, with a min-age gate, name exclusions (wildcards), symlinks skipped, and optional
   prune-empty-parents. Empty folders only - never files. Preview first.
 - **Tools** - quick one-off actions: manual Plex scans (Ctrl+M Movies, Ctrl+T Shows), test the SSH
-  and Plex connections, and open the config folder.
+  and Plex connections, and open the settings folder. The scans are in the tray menu too.
 - **Settings** - the SSH connection (key or password, host-key trust-on-first-use), split/unified
   topology with the storage->mount path mapping, remote library + staging paths, the Plex URL +
-  token with library mapping, naming scheme, and cleanup defaults.
+  token with library mapping, naming scheme, and cleanup defaults. Every change is saved at once. The "This app" card has the
+  version, updates, the log folder, and Start with Windows (off until you turn it on).
 
-Every operation previews before it applies, and nothing overwrites: collisions are shown and
-skipped rather than clobbered.
+Rename and Cleanup always preview first; on Import the preview is optional. Nothing overwrites:
+collisions are shown and skipped rather than clobbered.
 
 ## Your data stays yours
 
@@ -82,11 +83,9 @@ Two things worth knowing:
 
 ```bash
 ./Scripts/setup.sh           # once per clone: the secret scan before each commit, and its tools
-dotnet build
-dotnet run --project Src/PlexTool.App
-dotnet test
-
-./Scripts/run.sh            # clean + build + run (optional: Debug|Release)
+./Scripts/build.sh
+./Scripts/test.sh           # every test; no window opens
+./Scripts/run.sh            # build and start a dev copy with its own settings; -- --demo for pretend data
 ```
 
 ## Project layout
@@ -100,8 +99,9 @@ Tests/PlexTool.Core.Tests/   xUnit tests for Core (against an in-memory IMediaFi
 Tests/PlexTool.Platform.Tests/   Files, secrets and updates, in folders of their own.
 Tests/PlexTool.App.Tests/    The whole window, headless, with real clicks and keys against a pretend server.
 Docs/                  DESIGN.md, TECHARCH.md, workplan.md, HANDOFF.md.
-Scripts/               Bash helpers: setup.sh, check-repo.sh, run.sh, bump-version.sh.
-tools/RepoTools/       The small program setup.sh starts.
+Tests/RepoTools.Tests/       The program the scripts use.
+Scripts/               Bash helpers: setup, build, test, run, check-repo, pack, release-check, bump-version. Each says at its top what it does.
+tools/RepoTools/       What the scripts parse and decide, in C#.
 .github/workflows/     CI - tests every push and PR, ships new versions to Releases.
 ```
 
@@ -109,7 +109,7 @@ tools/RepoTools/       The small program setup.sh starts.
 
 The version lives in `Directory.Build.props` (a single `<VersionPrefix>`). Bump it, push to
 `main`, and CI runs the tests, reads the version, skips if that release already exists, otherwise
-publishes a self-contained win-x64 build, packs it with Velopack, and creates the GitHub release.
+publishes a self-contained win-x64 build, packs it with Velopack, and creates the GitHub release. `./Scripts/pack.sh` makes the same files on your PC.
 
 ```bash
 ./Scripts/bump-version.sh           # patch (default); pass Minor or Major

@@ -11,9 +11,10 @@ namespace PlexTool.App.Services;
 
 /// <summary>The outside world, as the app sees it. Tests and the demo swap these.</summary>
 /// <param name="Secrets">The file with the password, passphrase and token.</param>
+/// <param name="AutoStart">Null for a copy that can't start with Windows: only an installed one can.</param>
 /// <param name="Pc">This PC's name.</param>
 public sealed record AppParts(ISettingsFile Settings, ISettingsFile Secrets, IMediaServer Server, IPlex Plex, IDiagSink Log, IUpdater Updater, IShellOpen Shell,
-    TimeProvider Time, string Pc = "");
+    TimeProvider Time, IAutoStart? AutoStart = null, string Pc = "");
 
 /// <summary>What the app runs on, wired by hand in one place.</summary>
 public sealed class AppHost : IWindowMemory, IUpdateMemory, IDisposable
@@ -33,6 +34,7 @@ public sealed class AppHost : IWindowMemory, IUpdateMemory, IDisposable
         Server = parts.Server;
         Plex = parts.Plex;
         Shell = parts.Shell;
+        AutoStart = parts.AutoStart;
         Time = parts.Time;
         _pc = parts.Pc;
         _sink = parts.Log;
@@ -53,8 +55,10 @@ public sealed class AppHost : IWindowMemory, IUpdateMemory, IDisposable
         typeof(AppHost).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
 
     /// <summary>The app's GitHub page, from Directory.Build.props.</summary>
-    public static string RepositoryUrl { get; } =
-        typeof(AppHost).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(data => data.Key == "AppRepositoryUrl").Value ?? "";
+    public static string RepositoryUrl { get; } = Chosen("AppRepositoryUrl");
+
+    /// <summary>Whether this app has the Start with Windows option at all, from Directory.Build.props.</summary>
+    public static bool OffersStartWithWindows { get; } = Chosen("AppStartWithWindows") == "true";
 
     public Copy Copy { get; }
 
@@ -64,6 +68,7 @@ public sealed class AppHost : IWindowMemory, IUpdateMemory, IDisposable
     public IMediaServer Server { get; }
     public IPlex Plex { get; }
     public IShellOpen Shell { get; }
+    public IAutoStart? AutoStart { get; }
     public TimeProvider Time { get; }
     public DiagLog Log { get; }
     public SettingsKeeper<AppSettings> Settings { get; }
@@ -96,7 +101,7 @@ public sealed class AppHost : IWindowMemory, IUpdateMemory, IDisposable
 
     /// <summary>The user's app, with its data in the given folders.</summary>
     /// <param name="earlierFolder">Where versions up to 0.1.3 kept everything, for every kind of copy.</param>
-    public static AppHost CreateReal(Copy copy, AppPaths paths, IUpdater updater, string earlierFolder)
+    public static AppHost CreateReal(Copy copy, AppPaths paths, IUpdater updater, string earlierFolder, IAutoStart? autoStart = null)
     {
         string secretsPath = Path.Combine(paths.Root, ProtectedFile.NameFor(copy, Environment.MachineName, Environment.UserName));
         ISettingsFile settings = new SettingsFile(paths.Settings, TimeProvider.System);
@@ -112,13 +117,16 @@ public sealed class AppHost : IWindowMemory, IUpdateMemory, IDisposable
         }
         return new AppHost(copy, paths, new AppParts(settings, secrets, new SshService(), new PlexClient(),
             new LogFile(Path.Combine(paths.Logs, Name.ToLowerInvariant() + ".log"), TimeProvider.System),
-            updater, new ShellOpen(), TimeProvider.System, Environment.MachineName));
+            updater, new ShellOpen(), TimeProvider.System, autoStart, Environment.MachineName));
     }
 
     /// <summary>Made-up data that touches nothing real.</summary>
     public static AppHost CreateDemo(AppParts? parts = null) => new(Copy.Demo, null, parts ?? new AppParts(
         new MemorySettingsFile(PretendWorld.SetUp), new MemorySettingsFile(), new PretendServer(), new PretendPlex(),
         new NoDiagSink(), new NoUpdater(), new ShellOpen(), TimeProvider.System));
+
+    private static string Chosen(string name) =>
+        typeof(AppHost).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(data => data.Key == name).Value ?? "";
 
     /// <summary>Saves what is left, then lets a downloaded update install.</summary>
     public void Dispose()

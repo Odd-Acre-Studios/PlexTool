@@ -15,9 +15,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         _host = host;
         Messages = new MessagesViewModel(host.Time);
-        Settings = new SettingsViewModel(host);
+        Settings = new SettingsViewModel(host, Messages);
         Tools = new ToolsViewModel(host, Messages);
-        Pages = [new ImportPageViewModel(host, Messages), new RenameViewModel(host), new CleanupViewModel(host), Tools];
+        Pages = [new ImportPageViewModel(host, Messages), new RenameViewModel(host, Messages), new CleanupViewModel(host, Messages), Tools];
         host.Updates.Changed += _ =>
         {
             OnPropertyChanged(nameof(IsUpdateReady));

@@ -1,292 +1,294 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:core="using:PlexTool.Core"
+             xmlns:naming="using:PlexTool.Core.Naming"
+             xmlns:settings="using:PlexTool.Core.Settings"
+             xmlns:v="using:PlexTool.App.Views"
              xmlns:vm="using:PlexTool.App.ViewModels"
-             xmlns:svc="using:PlexTool.Core"
              x:Class="PlexTool.App.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
+    <UserControl.Resources>
+        <DataTemplate x:Key="Library" x:DataType="core:PlexSection"><TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+    </UserControl.Resources>
+    <ScrollViewer x:Name="SettingsScroll">
+        <!-- A column with a limit, so the cards stay readable on a wide monitor and shrink with a small window. -->
+        <Grid Margin="24,20,24,24">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="712" /></Grid.ColumnDefinitions>
+            <StackPanel Spacing="14">
+                <DockPanel Margin="0,0,0,2">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <TextBlock Classes="help" Text="Show passwords" VerticalAlignment="Center" />
+                        <ToggleSwitch x:Name="ShowSecrets" IsChecked="{Binding ShowSecrets}" AutomationProperties.Name="Show passwords"
+                                      ToolTip.Tip="Shows the password, the passphrase and the Plex token instead of dots, so you can check them. Turn it off when someone can see your screen." />
+                    </StackPanel>
+                    <TextBlock Classes="title" Text="{Binding Title}" />
+                </DockPanel>
 
-    <UserControl.Styles>
-        <Style Selector="TextBlock.section">
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,16,0,6" />
-        </Style>
-        <Style Selector="TextBlock.label">
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="0,0,12,0" />
-        </Style>
-        <Style Selector="TextBlock.status">
-            <Setter Property="Foreground" Value="{StaticResource QuietText}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Margin" Value="0,4,0,0" />
-        </Style>
-        <Style Selector="TextBlock.hint">
-            <Setter Property="Foreground" Value="{StaticResource QuietText}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Margin" Value="0,0,0,6" />
-        </Style>
-        <Style Selector="Grid.row">
-            <Setter Property="Margin" Value="0,3,0,3" />
-        </Style>
-    </UserControl.Styles>
+                <Border Classes="card">
+                    <StackPanel Spacing="16">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="heading" Text="Media server" />
+                            <TextBlock Classes="help" Text="The computer that has the media files on its disks. PlexTool signs in to it over SSH." />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="2*,3*">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Address" TextWrapping="Wrap" />
+                                <TextBlock Classes="help" Text="A name or an IP address." />
+                            </StackPanel>
+                            <TextBox x:Name="SshHost" Grid.Column="1" VerticalAlignment="Center" Text="{Binding SshHost}" PlaceholderText="Such as 192.0.2.10" AutomationProperties.Name="Address"
+                                     ToolTip.Tip="The name or IP address of the computer with the media files, such as fileserver.local." />
+                        </Grid>
+                        <Grid ColumnDefinitions="2*,3*">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Port" />
+                                <TextBlock Classes="help" Text="Almost always 22." />
+                            </StackPanel>
+                            <NumericUpDown x:Name="SshPort" Grid.Column="1" Width="130" HorizontalAlignment="Left" VerticalAlignment="Center" Minimum="1" Maximum="65535" Increment="1" FormatString="0" Value="{Binding SshPort}"
+                                           AutomationProperties.Name="Port" ToolTip.Tip="The port SSH listens on. Only change it if the server was set up with another one." />
+                        </Grid>
+                        <Grid ColumnDefinitions="2*,3*">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="User name" TextWrapping="Wrap" />
+                                <TextBlock Classes="help" Text="The account on the server." />
+                            </StackPanel>
+                            <TextBox x:Name="SshUsername" Grid.Column="1" VerticalAlignment="Center" Text="{Binding SshUsername}" PlaceholderText="Such as plex" AutomationProperties.Name="User name"
+                                     ToolTip.Tip="The account PlexTool signs in with. Best one in the group that owns the media, so that moved files get the right owner." />
+                        </Grid>
+                        <Grid ColumnDefinitions="2*,3*">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Sign in with" />
+                                <TextBlock Classes="help" Text="With a key file no password is kept." />
+                            </StackPanel>
+                            <ComboBox x:Name="SignIn" Grid.Column="1" Width="190" HorizontalAlignment="Left" VerticalAlignment="Center" ItemsSource="{Binding AuthMethods}" SelectedItem="{Binding SshAuthMethod}"
+                                      AutomationProperties.Name="Sign in with" ToolTip.Tip="A key file is safer. A password is kept encrypted, and only your Windows account on this PC can read it.">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="settings:SshAuthMethod"><TextBlock Text="{Binding Converter={x:Static vm:Words.SignIn}}" /></DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </Grid>
+                        <Grid ColumnDefinitions="2*,3*" IsVisible="{Binding UsesPrivateKey}">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Key file" />
+                                <TextBlock Classes="help" Text="Your private key on this PC." />
+                            </StackPanel>
+                            <DockPanel Grid.Column="1" VerticalAlignment="Center">
+                                <Button x:Name="BrowseKey" DockPanel.Dock="Right" Margin="8,0,0,0" Content="Browse..." Click="BrowseForKey" ToolTip.Tip="Pick the file with your private key." />
+                                <TextBox x:Name="SshPrivateKeyPath" Text="{Binding SshPrivateKeyPath}" PlaceholderText="Such as C:\Keys\id_ed25519" AutomationProperties.Name="Key file"
+                                         ToolTip.Tip="The server has to know the public key that belongs to it, in the file .ssh/authorized_keys of the account." />
+                            </DockPanel>
+                        </Grid>
+                        <Grid ColumnDefinitions="2*,3*" IsVisible="{Binding UsesPrivateKey}">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Passphrase" TextWrapping="Wrap" />
+                                <TextBlock Classes="help" Text="Only if the key file has one." />
+                            </StackPanel>
+                            <TextBox x:Name="SshKeyPassphrase" Grid.Column="1" VerticalAlignment="Center" Text="{Binding SshKeyPassphrase}" PlaceholderText="Empty if it has none" AutomationProperties.Name="Passphrase" PasswordChar="&#x25CF;" RevealPassword="{Binding ShowSecrets}"
+                                     ToolTip.Tip="The passphrase that unlocks the key file. It is kept encrypted." />
+                        </Grid>
+                        <Grid ColumnDefinitions="2*,3*" IsVisible="{Binding UsesPassword}">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Password" TextWrapping="Wrap" />
+                                <TextBlock Classes="help" Text="Kept encrypted." />
+                            </StackPanel>
+                            <TextBox x:Name="SshPassword" Grid.Column="1" VerticalAlignment="Center" Text="{Binding SshPassword}" PlaceholderText="" AutomationProperties.Name="Password" PasswordChar="&#x25CF;" RevealPassword="{Binding ShowSecrets}"
+                                     ToolTip.Tip="The password of the account on the server. It never goes into the settings file or the log." />
+                        </Grid>
+                        <Grid ColumnDefinitions="2*,3*">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="The server's key" />
+                                <TextBlock Classes="help" Text="If it changes, PlexTool refuses to connect." />
+                            </StackPanel>
+                            <DockPanel Grid.Column="1" VerticalAlignment="Center">
+                                <Button x:Name="ForgetHostKey" DockPanel.Dock="Right" Margin="8,0,0,0" Content="Forget" Command="{Binding ForgetHostKeyCommand}" ToolTip.ShowOnDisabled="True"
+                                        ToolTip.Tip="Only if you know why the key changed, such as after installing the server again. Otherwise someone may be pretending to be your server." />
+                                <SelectableTextBlock x:Name="HostKey" Classes="code" Text="{Binding HostKeyText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="The server's key"
+                                                     ToolTip.Tip="Shows that it is still the same server as the first time." />
+                            </DockPanel>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Button x:Name="TestServer" Content="Test connection" Command="{Binding TestServerCommand}" ToolTip.ShowOnDisabled="True"
+                                    ToolTip.Tip="Signs in with what is filled in above and says how it went. Changes nothing on the server." />
+                            <TextBlock Classes="help" Text="{Binding Summary}" IsVisible="{Binding IsServerBusy}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
 
-    <!-- Two rows: the scroll area (*) and a sticky footer (Auto). The footer owns its own row, so
-         it reserves layout space and never overlaps the scrolling content above it. -->
-    <Grid RowDefinitions="*,Auto">
+                <Border Classes="card">
+                    <StackPanel Spacing="16">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="heading" Text="Folders on the server" />
+                            <TextBlock Classes="help" Text="Whole paths, starting with a slash. Keep all three on one disk: then an import takes no time." />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="2*,3*">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Movies" TextWrapping="Wrap" />
+                                <TextBlock Classes="help" Text="One folder for each movie." />
+                            </StackPanel>
+                            <TextBox x:Name="RemoteMoviesPath" Grid.Column="1" VerticalAlignment="Center" Text="{Binding RemoteMoviesPath}" PlaceholderText="Such as /srv/media/movies" AutomationProperties.Name="Movies"
+                                     ToolTip.Tip="An imported movie becomes Movie Name (Year)/Movie Name (Year).mkv in this folder." />
+                        </Grid>
+                        <Grid ColumnDefinitions="2*,3*">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Shows" TextWrapping="Wrap" />
+                                <TextBlock Classes="help" Text="One folder for each show." />
+                            </StackPanel>
+                            <TextBox x:Name="RemoteShowsPath" Grid.Column="1" VerticalAlignment="Center" Text="{Binding RemoteShowsPath}" PlaceholderText="Such as /srv/media/shows" AutomationProperties.Name="Shows"
+                                     ToolTip.Tip="An imported episode becomes Show Name/Season 01/Show Name - S01E01.mkv in this folder." />
+                        </Grid>
+                        <Grid ColumnDefinitions="2*,3*">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Staging" TextWrapping="Wrap" />
+                                <TextBlock Classes="help" Text="Where new downloads wait." />
+                            </StackPanel>
+                            <TextBox x:Name="StagingPath" Grid.Column="1" VerticalAlignment="Center" Text="{Binding StagingPath}" PlaceholderText="Such as /srv/media/downloads" AutomationProperties.Name="Staging"
+                                     ToolTip.Tip="Import lists what is in this folder. PlexTool only touches what you choose there." />
+                        </Grid>
+                    </StackPanel>
+                </Border>
 
-        <!-- Padding lives on the inner content, NOT on the ScrollViewer: ScrollViewer.Padding is
-             not included in the scrollable extent, so the bottom padding worth of content becomes
-             unreachable and the last field hides behind the footer. -->
-        <ScrollViewer Grid.Row="0" x:Name="SettingsScroll" ClipToBounds="True">
-        <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="20">
+                <Border Classes="card">
+                    <StackPanel Spacing="16">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="heading" Text="Plex" />
+                            <TextBlock Classes="help" Text="Only used to ask Plex to look for new files, after an import or from Tools." />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="2*,3*">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Address" TextWrapping="Wrap" />
+                                <TextBlock Classes="help" Text="With the port, without /web." />
+                            </StackPanel>
+                            <TextBox x:Name="PlexBaseUrl" Grid.Column="1" VerticalAlignment="Center" Text="{Binding PlexBaseUrl}" PlaceholderText="Such as http://192.0.2.10:32400" AutomationProperties.Name="Address"
+                                     ToolTip.Tip="Where Plex runs. If it refuses a plain http address, set Secure connections to Preferred in Plex, under Settings and Network." />
+                        </Grid>
+                        <Grid ColumnDefinitions="2*,3*">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Token" TextWrapping="Wrap" />
+                                <TextBlock Classes="help" Text="Kept encrypted, like a password." />
+                            </StackPanel>
+                            <TextBox x:Name="PlexToken" Grid.Column="1" VerticalAlignment="Center" Text="{Binding PlexToken}" PlaceholderText="X-Plex-Token" AutomationProperties.Name="Token" PasswordChar="&#x25CF;" RevealPassword="{Binding ShowSecrets}"
+                                     ToolTip.Tip="Lets PlexTool ask your Plex server for a scan. Treat it like a password." />
+                        </Grid>
+                        <StackPanel Spacing="10">
+                            <Button x:Name="TokenHelp" Classes="small" HorizontalAlignment="Left" Content="Where do I find the token?" Command="{Binding ToggleTokenHelpCommand}" ToolTip.Tip="Shows or hides two ways to find your Plex token." />
+                            <StackPanel x:Name="TokenSteps" Spacing="10" IsVisible="{Binding ShowsTokenHelp}">
+                                <TextBlock Classes="help" Text="In the Plex web app: sign in as the owner, open any movie, choose Get Info, then View XML. The address of the page that opens ends with X-Plex-Token= and the token." />
+                                <TextBlock Classes="help" Text="Or run this on the computer where Plex runs, and copy what is between the quotes. This token stays valid for longer. If Plex is installed somewhere else, change the path." />
+                                <DockPanel>
+                                    <Button x:Name="CopyCommand" DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Top" Content="Copy" Click="CopyTokenCommand"
+                                            ToolTip.Tip="Copies the command, to paste into a terminal on the computer where Plex runs." />
+                                    <TextBox x:Name="TokenCommand" IsReadOnly="True" Classes="code" TextWrapping="Wrap" AutomationProperties.Name="Command that prints the token"
+                                             Text="grep -o 'PlexOnlineToken=&quot;[^&quot;]*&quot;' &quot;/var/lib/plexmediaserver/Library/Application Support/Plex Media Server/Preferences.xml&quot;"
+                                             ToolTip.Tip="Reads the token from Plex's own settings file. Changes nothing." />
+                                </DockPanel>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Button x:Name="LoadLibraries" Content="Test and load libraries" Command="{Binding LoadLibrariesCommand}" ToolTip.ShowOnDisabled="True"
+                                    ToolTip.Tip="Checks the address and the token, and fills the two lists below with your Plex libraries." />
+                            <TextBlock Classes="help" Text="{Binding Summary}" IsVisible="{Binding IsPlexBusy}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="2*,3*">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Movies library" />
+                                <TextBlock Classes="help" Text="Scanned after importing movies." />
+                            </StackPanel>
+                            <ComboBox x:Name="MoviesLibrary" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" ItemsSource="{Binding PlexSections}" SelectedItem="{Binding SelectedMoviesSection}"
+                                      ItemTemplate="{StaticResource Library}" PlaceholderText="{Binding MoviesSectionHint}" IsEnabled="{Binding HasSections}"
+                                      AutomationProperties.Name="Movies library" ToolTip.ShowOnDisabled="True" ToolTip.Tip="Which of your Plex libraries has the movies. Load the libraries to choose another one." />
+                        </Grid>
+                        <Grid ColumnDefinitions="2*,3*">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Shows library" />
+                                <TextBlock Classes="help" Text="Scanned after importing shows." />
+                            </StackPanel>
+                            <ComboBox x:Name="ShowsLibrary" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" ItemsSource="{Binding PlexSections}" SelectedItem="{Binding SelectedShowsSection}"
+                                      ItemTemplate="{StaticResource Library}" PlaceholderText="{Binding ShowsSectionHint}" IsEnabled="{Binding HasSections}"
+                                      AutomationProperties.Name="Shows library" ToolTip.ShowOnDisabled="True" ToolTip.Tip="Which of your Plex libraries has the shows. Load the libraries to choose another one." />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2" Margin="0,0,20,0">
+                                <TextBlock Text="Plex runs on another computer" />
+                                <TextBlock Classes="help" Text="And sees the media server's folders under another path." />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="Separate" Grid.Column="1" IsChecked="{Binding PlexStorageIsSeparate}" AutomationProperties.Name="Plex runs on another computer"
+                                          ToolTip.Tip="Turn it on if Plex reaches the files over the network. Turn it off if Plex runs on the media server itself." />
+                        </Grid>
+                        <Grid ColumnDefinitions="2*,3*" IsVisible="{Binding PlexStorageIsSeparate}">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="On the media server" TextWrapping="Wrap" />
+                                <TextBlock Classes="help" Text="The folder that holds the three above." />
+                            </StackPanel>
+                            <TextBox x:Name="StoragePathPrefix" Grid.Column="1" VerticalAlignment="Center" Text="{Binding StoragePathPrefix}" PlaceholderText="Such as /srv/media" AutomationProperties.Name="On the media server"
+                                     ToolTip.Tip="The start of the path that differs between the two computers, as the media server has it." />
+                        </Grid>
+                        <Grid ColumnDefinitions="2*,3*" IsVisible="{Binding PlexStorageIsSeparate}">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="The same folder for Plex" TextWrapping="Wrap" />
+                                <TextBlock Classes="help" Text="As the Plex computer sees it." />
+                            </StackPanel>
+                            <TextBox x:Name="PlexMountPrefix" Grid.Column="1" VerticalAlignment="Center" Text="{Binding PlexMountPrefix}" PlaceholderText="Such as /mnt/media" AutomationProperties.Name="The same folder for Plex"
+                                     ToolTip.Tip="PlexTool puts this in the place of the path above when it tells Plex where to look." />
+                        </Grid>
+                    </StackPanel>
+                </Border>
 
-            <!-- ================= SSH ================= -->
-            <TextBlock Classes="section" Text="Media storage (SSH / SFTP)" />
-            <TextBlock Classes="hint"
-                       Text="The box where the media files physically live and where PlexTool writes them. This is your file server in a split setup, or the Plex box itself if unified. PlexTool connects over SSH/SFTP - no Windows drive mapping needed." />
+                <Border Classes="card">
+                    <StackPanel Spacing="16">
+                        <TextBlock Classes="heading" Text="File names" />
+                        <Grid ColumnDefinitions="2*,3*">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Episodes" />
+                                <TextBlock Classes="help" Text="Plex recommends the first one." />
+                            </StackPanel>
+                            <ComboBox x:Name="Naming" Grid.Column="1" Width="220" HorizontalAlignment="Left" VerticalAlignment="Center" ItemsSource="{Binding NamingSchemes}" SelectedItem="{Binding NamingScheme}"
+                                      AutomationProperties.Name="Episodes" ToolTip.Tip="Used by Import and Rename. The second one is how the older scripts named episodes. Movies are always Movie Name (Year).">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="naming:NamingScheme"><TextBlock Text="{Binding Converter={x:Static vm:Words.Naming}}" /></DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </Grid>
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Media files" />
+                            <TextBlock Classes="help" Text="The endings of video and subtitle files, separated by commas. Import and Rename leave every other file alone." />
+                            <TextBox x:Name="MediaExtensionsBox" Text="{Binding MediaExtensionsText}" TextWrapping="Wrap" Classes="code" PlaceholderText=".mkv, .mp4, .srt" AutomationProperties.Name="Media files"
+                                     ToolTip.Tip="Add an ending if a kind of file you use is being skipped." />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
 
-            <Grid Classes="row" ColumnDefinitions="140,*">
-                <TextBlock Classes="label" Grid.Column="0" Text="Host / IP" />
-                <TextBox Grid.Column="1" PlaceholderText="192.0.2.10" Text="{Binding SshHost}"
-                         ToolTip.Tip="Hostname or IP of the storage box, e.g. 192.0.2.10 or fileserver.local." />
-            </Grid>
-            <Grid Classes="row" ColumnDefinitions="140,120">
-                <TextBlock Classes="label" Grid.Column="0" Text="Port" />
-                <NumericUpDown Grid.Column="1" Minimum="1" Maximum="65535" Increment="1"
-                               FormatString="0" Value="{Binding SshPort}"
-                               ToolTip.Tip="SSH port on the storage box. Default is 22." />
-            </Grid>
-            <Grid Classes="row" ColumnDefinitions="140,*">
-                <TextBlock Classes="label" Grid.Column="0" Text="Username" />
-                <TextBox Grid.Column="1" PlaceholderText="plex" Text="{Binding SshUsername}"
-                         ToolTip.Tip="The Linux user PlexTool logs in as. Ideally a user in the group that owns the media, so files land with the right ownership." />
-            </Grid>
-            <Grid Classes="row" ColumnDefinitions="140,*">
-                <TextBlock Classes="label" Grid.Column="0" Text="Auth method" />
-                <ComboBox Grid.Column="1" HorizontalAlignment="Left" MinWidth="220"
-                          ItemsSource="{Binding AuthMethods}"
-                          SelectedItem="{Binding SshAuthMethod}"
-                          ToolTip.Tip="PrivateKey is recommended - no password is stored. Password auth stores the password (DPAPI-encrypted)." />
-            </Grid>
+                <Border Classes="card">
+                    <StackPanel Spacing="16">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="heading" Text="Cleanup" />
+                            <TextBlock Classes="help" Text="What the Cleanup page starts with." />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2" Margin="0,0,20,0">
+                                <TextBlock Text="Unchanged for" />
+                                <TextBlock Classes="help" Text="In minutes. Keeps folders that are just being filled." />
+                            </StackPanel>
+                            <NumericUpDown x:Name="CleanupMinAge" Grid.Column="1" Width="130" VerticalAlignment="Center" Minimum="0" Maximum="1440" Increment="1" FormatString="0" Value="{Binding CleanupMinAgeMinutes}"
+                                           AutomationProperties.Name="Unchanged for, in minutes" ToolTip.Tip="An empty folder is only deleted if nothing in it changed for this long. That protects downloads that have only just started." />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2" Margin="0,0,20,0">
+                                <TextBlock Text="Also their parents" />
+                                <TextBlock Classes="help" Text="Folders with only empty folders in them." />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="CleanupPrune" Grid.Column="1" IsChecked="{Binding CleanupPruneParents}" AutomationProperties.Name="Also their parents"
+                                          ToolTip.Tip="A folder that only has empty folders in it goes too, and so on upward. The folder you look in always stays." />
+                        </Grid>
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Always keep" />
+                            <TextBlock Classes="help" Text="Names of folders, one per line. * stands for anything." />
+                            <TextBox x:Name="CleanupExclusions" Text="{Binding CleanupExclusionsText}" AcceptsReturn="True" MinHeight="88" Classes="code" PlaceholderText="One folder name per line" AutomationProperties.Name="Always keep"
+                                     ToolTip.Tip="For folders other programs need even when they are empty, such as @eaDir from Synology or .stfolder from Syncthing. The folder around one stays too." />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
 
-            <!-- Private key fields -->
-            <Grid Classes="row" ColumnDefinitions="140,*,120" IsVisible="{Binding UsesPrivateKey}">
-                <TextBlock Classes="label" Grid.Column="0" Text="Private key" />
-                <TextBox Grid.Column="1" PlaceholderText="C:\Users\someone\.ssh\id_ed25519"
-                         Text="{Binding SshPrivateKeyPath}"
-                         ToolTip.Tip="Path to your SSH private key file on this Windows machine. The matching public key must be in the server user's ~/.ssh/authorized_keys." />
-                <Button Grid.Column="2" Margin="8,0,0,0" Content="Browse..." Click="BrowseKey"
-                        ToolTip.Tip="Pick the private key file." />
-            </Grid>
-            <Grid Classes="row" ColumnDefinitions="140,*" IsVisible="{Binding UsesPrivateKey}">
-                <TextBlock Classes="label" Grid.Column="0" Text="Key passphrase" />
-                <TextBox Grid.Column="1" PasswordChar="&#x25CF;"
-                         RevealPassword="{Binding ShowSecrets}"
-                         PlaceholderText="(only if the key is encrypted)"
-                         Text="{Binding SshKeyPassphrase}"
-                         ToolTip.Tip="The passphrase protecting your private key, if it has one. Stored DPAPI-encrypted. Leave blank for an unencrypted key." />
-            </Grid>
-
-            <!-- Password field -->
-            <Grid Classes="row" ColumnDefinitions="140,*" IsVisible="{Binding UsesPassword}">
-                <TextBlock Classes="label" Grid.Column="0" Text="Password" />
-                <TextBox Grid.Column="1" PasswordChar="&#x25CF;"
-                         RevealPassword="{Binding ShowSecrets}"
-                         Text="{Binding SshPassword}"
-                         ToolTip.Tip="The SSH login password. Stored DPAPI-encrypted, never in settings.json or logs." />
-            </Grid>
-
-            <CheckBox Margin="140,4,0,0" Content="Show secrets" IsChecked="{Binding ShowSecrets}"
-                      ToolTip.Tip="Reveal the masked secret fields (passphrase, password, Plex token) so you can check them." />
-
-            <Grid Classes="row" ColumnDefinitions="140,*,120">
-                <TextBlock Classes="label" Grid.Column="0" Text="Trusted host key" />
-                <TextBox Grid.Column="1" IsReadOnly="True" PlaceholderText="(learned on first connect)"
-                         Text="{Binding SshHostKeyFingerprint}"
-                         ToolTip.Tip="The server's SHA-256 host-key fingerprint, remembered on the first successful connection. If it ever changes, PlexTool refuses to connect (possible man-in-the-middle)." />
-                <Button Grid.Column="2" Margin="8,0,0,0" Content="Forget"
-                        Command="{Binding ClearHostKeyCommand}"
-                        ToolTip.Tip="Forget the trusted fingerprint. Only do this if the server legitimately changed (reinstall, new key)." />
-            </Grid>
-
-            <StackPanel Orientation="Horizontal" Margin="140,8,0,0" Spacing="10">
-                <Button Content="Test connection"
-                        Command="{Binding TestSshCommand}"
-                        IsEnabled="{Binding !IsSshBusy}"
-                        ToolTip.Tip="Connect to the storage box to verify the settings. A successful test also saves your settings automatically." />
+                <v:ThisAppView DataContext="{Binding ThisApp}" />
             </StackPanel>
-            <TextBlock Classes="status" Text="{Binding SshStatus}" />
-
-            <!-- ================= Media library paths ================= -->
-            <TextBlock Classes="section" Text="Media library paths (on the storage box)" />
-            <TextBlock Classes="hint"
-                       Text="Absolute paths on the storage box where the Movies and Shows libraries live. PlexTool creates the per-title folders under these and moves imported files into them." />
-            <Grid Classes="row" ColumnDefinitions="140,*">
-                <TextBlock Classes="label" Grid.Column="0" Text="Movies root" />
-                <TextBox Grid.Column="1" PlaceholderText="/srv/plex-media/movies" Text="{Binding RemoteMoviesPath}"
-                         ToolTip.Tip="Where movie folders go, e.g. /srv/plex-media/movies. A movie becomes: /srv/plex-media/movies/Movie Name (Year)/Movie Name (Year).ext" />
-            </Grid>
-            <Grid Classes="row" ColumnDefinitions="140,*">
-                <TextBlock Classes="label" Grid.Column="0" Text="Shows root" />
-                <TextBox Grid.Column="1" PlaceholderText="/srv/plex-media/shows" Text="{Binding RemoteShowsPath}"
-                         ToolTip.Tip="Where show folders go, e.g. /srv/plex-media/shows. An episode becomes: /srv/plex-media/shows/Show Name/Season 01/Show Name - S01E01.ext" />
-            </Grid>
-
-            <!-- ================= Staging ================= -->
-            <TextBlock Classes="section" Text="Staging" />
-            <TextBlock Classes="hint"
-                       Text="The folder on the storage box where new media arrives before you import it (your downloads folder). Because it is on the same filesystem as the library, import is an instant server-side move, not a network copy. PlexTool never touches this folder on its own - it only acts on items you explicitly import." />
-            <Grid Classes="row" ColumnDefinitions="140,*">
-                <TextBlock Classes="label" Grid.Column="0" Text="Staging folder" />
-                <TextBox Grid.Column="1" PlaceholderText="/srv/plex-media/downloads" Text="{Binding StagingPath}"
-                         ToolTip.Tip="Absolute path on the storage box, e.g. /srv/plex-media/downloads. This is a remote path (on the server), not a Windows folder." />
-            </Grid>
-
-            <!-- ================= Topology ================= -->
-            <TextBlock Classes="section" Text="Topology" />
-            <CheckBox Content="Plex runs on a separate box from the media storage (mounted at a different path)"
-                      IsChecked="{Binding PlexStorageIsSeparate}"
-                      ToolTip.Tip="Check this if Plex is a different machine that mounts the storage share at a different path (split rack setup). Uncheck if Plex and the storage are the same box (unified)." />
-            <TextBlock Classes="hint"
-                       Text="When on, files are written to the storage paths above, and the Plex scan is pointed at the mount path below. When off (unified), the two are identical and no translation happens." />
-            <Grid Classes="row" ColumnDefinitions="140,*" IsVisible="{Binding PlexStorageIsSeparate}">
-                <TextBlock Classes="label" Grid.Column="0" Text="Storage prefix" />
-                <TextBox Grid.Column="1" PlaceholderText="/srv/plex-media" Text="{Binding StoragePathPrefix}"
-                         ToolTip.Tip="The path prefix on the storage box, e.g. /srv/plex-media - the parent of your movies/shows/downloads folders as they exist on the file server." />
-            </Grid>
-            <Grid Classes="row" ColumnDefinitions="140,*" IsVisible="{Binding PlexStorageIsSeparate}">
-                <TextBlock Classes="label" Grid.Column="0" Text="Plex mount prefix" />
-                <TextBox Grid.Column="1" PlaceholderText="/mnt/media" Text="{Binding PlexMountPrefix}"
-                         ToolTip.Tip="The path where that same media appears on the Plex box, e.g. /mnt/media. PlexTool swaps the storage prefix for this when telling Plex which folder to scan." />
-            </Grid>
-
-            <!-- ================= Plex ================= -->
-            <TextBlock Classes="section" Text="Plex server (for library scans)" />
-            <TextBlock Classes="hint"
-                       Text="The Plex Media Server itself, reached over HTTP (not SSH). PlexTool uses this only to trigger a library scan after an import." />
-            <Grid Classes="row" ColumnDefinitions="140,*">
-                <TextBlock Classes="label" Grid.Column="0" Text="Base URL" />
-                <TextBox Grid.Column="1" PlaceholderText="http://192.0.2.10:32400" Text="{Binding PlexBaseUrl}"
-                         ToolTip.Tip="Plex address including port, e.g. http://192.0.2.10:32400 (no /web). If a plain-HTTP test is refused, set Plex Settings > Network > Secure connections to Preferred, not Required." />
-            </Grid>
-            <Grid Classes="row" ColumnDefinitions="140,*">
-                <TextBlock Classes="label" Grid.Column="0" Text="Plex token" />
-                <TextBox Grid.Column="1" PasswordChar="&#x25CF;"
-                         RevealPassword="{Binding ShowSecrets}"
-                         PlaceholderText="X-Plex-Token" Text="{Binding PlexToken}"
-                         ToolTip.Tip="Your Plex X-Plex-Token. Treat it like a password. Stored DPAPI-encrypted. See 'How do I get this?' below." />
-            </Grid>
-
-            <!-- Token help: copyable command to run on the Plex server -->
-            <Expander Margin="140,4,0,0" Header="How do I get the Plex token?">
-                <StackPanel Spacing="6" Margin="0,4,0,0">
-                    <TextBlock Classes="hint"
-                               Text="Easiest (web app): sign in to Plex as the server owner, open any movie/episode, choose 'Get Info', click 'View XML' at the lower-left, then copy the X-Plex-Token=... value from the end of that page's URL." />
-                    <TextBlock Classes="hint" FontWeight="SemiBold"
-                               Text="Most stable - run this ON THE PLEX SERVER (not the file server) to print the long-lived token:" />
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBox Grid.Column="0" x:Name="TokenCommandBox" IsReadOnly="True"
-                                 FontFamily="Consolas, monospace" TextWrapping="Wrap"
-                                 Text="grep -o 'PlexOnlineToken=&quot;[^&quot;]*&quot;' &quot;/var/lib/plexmediaserver/Library/Application Support/Plex Media Server/Preferences.xml&quot;" />
-                        <Button Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Top"
-                                Content="Copy" Click="CopyTokenCommand"
-                                ToolTip.Tip="Copy the command to the clipboard, then run it in an SSH session on the Plex server." />
-                    </Grid>
-                    <TextBlock Classes="hint"
-                               Text="Copy the value shown inside the quotes into the Plex token box. If your Plex install uses a non-default path, adjust the Preferences.xml location." />
-                </StackPanel>
-            </Expander>
-
-            <StackPanel Orientation="Horizontal" Margin="140,10,0,0">
-                <Button Content="Test / load libraries"
-                        Command="{Binding LoadPlexSectionsCommand}"
-                        IsEnabled="{Binding !IsPlexBusy}"
-                        ToolTip.Tip="Contact Plex, verify the token, and list your libraries so you can map Movies and Shows. A successful load also saves your settings." />
-            </StackPanel>
-            <TextBlock Classes="status" Text="{Binding PlexStatus}" />
-
-            <Grid Classes="row" ColumnDefinitions="140,*" Margin="0,6,0,0">
-                <TextBlock Classes="label" Grid.Column="0" Text="Movies library" />
-                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
-                          ItemsSource="{Binding PlexSections}"
-                          SelectedItem="{Binding SelectedMoviesSection}"
-                          ToolTip.Tip="Which Plex library is your Movies library. Populated after 'Test / load libraries'.">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="svc:PlexSection">
-                            <TextBlock Text="{Binding Display}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-            </Grid>
-            <Grid Classes="row" ColumnDefinitions="140,*">
-                <TextBlock Classes="label" Grid.Column="0" Text="Shows library" />
-                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
-                          ItemsSource="{Binding PlexSections}"
-                          SelectedItem="{Binding SelectedShowsSection}"
-                          ToolTip.Tip="Which Plex library is your TV Shows library. Populated after 'Test / load libraries'.">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="svc:PlexSection">
-                            <TextBlock Text="{Binding Display}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-            </Grid>
-
-            <!-- ================= Naming ================= -->
-            <TextBlock Classes="section" Text="Naming" />
-            <TextBlock Classes="hint"
-                       Text="How new and normalized files are named. Plex recommended is the safe default that Plex matches best." />
-            <Grid Classes="row" ColumnDefinitions="140,*">
-                <TextBlock Classes="label" Grid.Column="0" Text="Scheme" />
-                <ComboBox Grid.Column="1" HorizontalAlignment="Left" MinWidth="260"
-                          ItemsSource="{Binding NamingSchemes}"
-                          SelectedItem="{Binding NamingScheme}"
-                          ToolTip.Tip="PlexRecommended: 'Show Name - S01E01' and 'Movie Name (Year)'. ScriptLegacy: the older 'Show Name s01e01' form from your PowerShell scripts." />
-            </Grid>
-
-            <!-- ================= Cleanup defaults ================= -->
-            <TextBlock Classes="section" Text="Cleanup defaults" />
-            <TextBlock Classes="hint"
-                       Text="Defaults for the Cleanup tab, which removes EMPTY folders only (never files). These are just starting values - the Cleanup tab always previews before deleting anything." />
-            <Grid Classes="row" ColumnDefinitions="140,120">
-                <TextBlock Classes="label" Grid.Column="0" Text="Min age (minutes)" />
-                <NumericUpDown Grid.Column="1" Minimum="0" Maximum="1440" Increment="1"
-                               FormatString="0" Value="{Binding CleanupMinAgeMinutes}"
-                               ToolTip.Tip="An empty folder must have been untouched for at least this long before it can be removed. Protects folders that are mid-write / mid-transfer." />
-            </Grid>
-            <CheckBox Margin="140,3,0,3" Content="Prune now-empty parent folders too"
-                      IsChecked="{Binding CleanupPruneParents}"
-                      ToolTip.Tip="After deleting an empty folder, if its parent is now empty as a result, delete that too - walking upward until a non-empty folder or the library root." />
-            <Grid Classes="row" ColumnDefinitions="140,*">
-                <TextBlock Classes="label" Grid.Column="0" VerticalAlignment="Top" Margin="0,4,12,0"
-                           Text="Exclusions" />
-                <TextBox Grid.Column="1" AcceptsReturn="True" Height="80"
-                         PlaceholderText="one folder name per line"
-                         Text="{Binding CleanupExclusionsText}"
-                         ToolTip.Tip="Folder names never touched during cleanup, one per line - e.g. system/hidden folders like @eaDir (Synology), .stfolder (Syncthing), $RECYCLE.BIN." />
-            </Grid>
-            <Grid Classes="row" ColumnDefinitions="140,*">
-                <TextBlock Classes="label" Grid.Column="0" VerticalAlignment="Top" Margin="0,4,12,0"
-                           Text="Media extensions" />
-                <TextBox Grid.Column="1" x:Name="MediaExtensionsBox" AcceptsReturn="True" Height="60"
-                         PlaceholderText=".mkv, .mp4, .srt ..."
-                         Text="{Binding MediaExtensionsText}"
-                         ToolTip.Tip="Which file types count as media (video + subtitles) when renaming and importing. Used to decide which files to rename; everything else is left alone." />
-            </Grid>
-
-            <Border Height="12" />
-        </StackPanel>
-        </ScrollViewer>
-
-        <!-- Sticky footer: always visible, in its own row so it never covers the content above. -->
-        <Border Grid.Row="1" x:Name="SaveFooter" Background="{StaticResource WindowSurface}"
-                BorderBrush="{StaticResource DividerLine}" BorderThickness="0,1,0,0" Padding="20,10">
-            <StackPanel Orientation="Horizontal" Spacing="12">
-                <Button Content="Save settings" Command="{Binding SaveCommand}" Padding="16,6"
-                        ToolTip.Tip="Persist everything now. Note: a successful Test connection or Test / load libraries already saves automatically." />
-                <TextBlock Classes="status" VerticalAlignment="Center" Text="{Binding SaveStatus}" />
-            </StackPanel>
-        </Border>
-    </Grid>
+        </Grid>
+    </ScrollViewer>
 </UserControl>

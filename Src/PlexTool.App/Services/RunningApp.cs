@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using PlexTool.App.ViewModels;
@@ -20,7 +21,7 @@ public sealed class RunningApp : IDisposable
         _crashes = new CrashHooks(host.Log, error => Model.Messages.Error($"Something went wrong: {error.Message} The app goes on, and the log has the details."));
         Window = new MainWindow { DataContext = Model };
         _ = new WindowKeeper(Window, host, host.Time);
-        Tray = new Tray(host.Title, Show, [new TrayAction("Settings", ShowSettings)], host.Updates, Window.Close);
+        Tray = new Tray(host.Title, Show, OwnActions(), host.Updates, Window.Close);
 
         host.Settings.SaveFailed += error => Dispatcher.UIThread.Post(() => Model.Messages.Error($"Your settings couldn't be saved: {error.Message}"));
         if (host.Settings.Problem is { } problem)
@@ -43,6 +44,21 @@ public sealed class RunningApp : IDisposable
         if (Window.WindowState == WindowState.Minimized)
             Window.WindowState = WindowState.Normal;
         Window.Activate();
+    }
+
+    private TrayAction[] OwnActions() =>
+    [
+        new("Scan the movies", () => RunInSight(Model.Tools.ScanMoviesCommand)),
+        new("Scan the shows", () => RunInSight(Model.Tools.ScanShowsCommand)),
+        new("Settings", ShowSettings),
+    ];
+
+    /// <summary>What comes of it is told in the window, so it has to be there.</summary>
+    private void RunInSight(ICommand command)
+    {
+        Show();
+        if (command.CanExecute(null))
+            command.Execute(null);
     }
 
     private void ShowSettings()

@@ -14,6 +14,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="PlexTool.App.Tests" />
     <AssemblyMetadata Include="AppRepositoryUrl" Value="$(AppRepositoryUrl)" />
+    <AssemblyMetadata Include="AppStartWithWindows" Value="$(AppStartWithWindows)" />
     <AvaloniaResource Include="Assets\icon.ico" />
     <AvaloniaResource Include="Assets\icon.png" />
     <AvaloniaResource Include="Assets\Fonts\*.ttf" />

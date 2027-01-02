@@ -31,6 +31,7 @@ PlexTool/
     PlexTool.Core.Tests/           # InMemoryMediaFileSystem fake
     PlexTool.Platform.Tests/       # Real files in folders of their own
     PlexTool.App.Tests/            # The whole window, headless, with real clicks and keys
+    RepoTools.Tests/               # The program the scripts use
     Data/                          # A settings file the released 0.1.3 wrote
 ```
 
@@ -152,7 +153,7 @@ The `X-Plex-Token` is a secret (in `secrets.dat`). Nothing else about Plex is st
 
 `VelopackApp.Build().Run()` is the first call in `Main` (handles install/update hooks).
 `UpdateService` asks the public GitHub repo by itself, downloads a new version, and it installs when the app quits, or at once with
-"Restart and install" at the foot of the rail, after everything is saved. A version that was skipped in 0.1.3 stays skipped. Only installed and portable copies ask.
+"Restart and install" at the foot of the rail, after everything is saved. The "This app" card can skip a version; one that was skipped in 0.1.3 stays skipped. Only installed and portable copies ask.
 
 ## Testing strategy
 

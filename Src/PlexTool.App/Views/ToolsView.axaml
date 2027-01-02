@@ -3,51 +3,75 @@
              xmlns:vm="using:PlexTool.App.ViewModels"
              x:Class="PlexTool.App.Views.ToolsView"
              x:DataType="vm:ToolsViewModel">
-
-    <UserControl.Styles>
-        <Style Selector="TextBlock.section">
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,14,0,6" />
-        </Style>
-        <Style Selector="TextBlock.status">
-            <Setter Property="Foreground" Value="{StaticResource QuietText}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style Selector="Button">
-            <Setter Property="MinWidth" Value="150" />
-        </Style>
-    </UserControl.Styles>
-
     <ScrollViewer>
-        <StackPanel Margin="20" MaxWidth="640" HorizontalAlignment="Left" Spacing="4">
-            <TextBlock FontSize="18" FontWeight="SemiBold" Text="Tools" />
-            <TextBlock Classes="status" Text="Quick one-off actions. The scans also have keyboard shortcuts (shown below)." />
+        <Grid Margin="24,20,24,24">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="712" /></Grid.ColumnDefinitions>
+            <StackPanel Spacing="14">
+                <StackPanel Spacing="4" Margin="0,0,0,2">
+                    <TextBlock Classes="title" Text="{Binding Title}" />
+                    <TextBlock Classes="quiet" Text="{Binding Tip}" />
+                </StackPanel>
 
-            <TextBlock Classes="section" Text="Plex scans" />
-            <StackPanel Orientation="Horizontal" Spacing="10">
-                <Button Content="Scan Movies  (Ctrl+M)" Command="{Binding ScanMoviesCommand}" IsEnabled="{Binding !IsBusy}"
-                        ToolTip.Tip="Ask Plex to refresh the whole Movies library." />
-                <Button Content="Scan Shows  (Ctrl+T)" Command="{Binding ScanShowsCommand}" IsEnabled="{Binding !IsBusy}"
-                        ToolTip.Tip="Ask Plex to refresh the whole TV Shows library." />
+                <Border Classes="card">
+                    <StackPanel Spacing="16">
+                        <TextBlock Classes="heading" Text="Plex libraries" />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Scan the movies" />
+                                <TextBlock Classes="help" Text="Ctrl+M does it from any page." />
+                            </StackPanel>
+                            <Button x:Name="ScanMovies" Grid.Column="1" VerticalAlignment="Center" Content="Scan" Command="{Binding ScanMoviesCommand}" AutomationProperties.Name="Scan the movies" ToolTip.ShowOnDisabled="True"
+                                    ToolTip.Tip="Asks Plex to look through the whole movies library for what is new or gone. An import already scans what came in." />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Scan the shows" />
+                                <TextBlock Classes="help" Text="Ctrl+T does it from any page." />
+                            </StackPanel>
+                            <Button x:Name="ScanShows" Grid.Column="1" VerticalAlignment="Center" Content="Scan" Command="{Binding ScanShowsCommand}" AutomationProperties.Name="Scan the shows" ToolTip.ShowOnDisabled="True"
+                                    ToolTip.Tip="Asks Plex to look through the whole shows library for what is new or gone. An import already scans what came in." />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card">
+                    <StackPanel Spacing="16">
+                        <TextBlock Classes="heading" Text="Connections" />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Media server" />
+                                <TextBlock Classes="help" Text="Signs in and says how it went." />
+                            </StackPanel>
+                            <Button x:Name="TestServer" Grid.Column="1" VerticalAlignment="Center" Content="Test" Command="{Binding TestServerCommand}" AutomationProperties.Name="Media server" ToolTip.ShowOnDisabled="True"
+                                    ToolTip.Tip="Tries the address and sign-in from Settings. Changes nothing on the server." />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Plex" />
+                                <TextBlock Classes="help" Text="Says how many libraries it finds." />
+                            </StackPanel>
+                            <Button x:Name="TestPlex" Grid.Column="1" VerticalAlignment="Center" Content="Test" Command="{Binding TestPlexCommand}" AutomationProperties.Name="Plex" ToolTip.ShowOnDisabled="True"
+                                    ToolTip.Tip="Tries the address and token from Settings. Changes nothing in Plex." />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card">
+                    <StackPanel Spacing="16">
+                        <TextBlock Classes="heading" Text="The app's files" />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2" Margin="0,0,20,0" VerticalAlignment="Center">
+                                <TextBlock Text="Settings folder" />
+                                <TextBlock Classes="help" Text="Your settings, the encrypted passwords, and the log." />
+                            </StackPanel>
+                            <Button x:Name="OpenFolder" Grid.Column="1" VerticalAlignment="Center" Content="Open" Command="{Binding OpenFolderCommand}" AutomationProperties.Name="Settings folder" ToolTip.ShowOnDisabled="True"
+                                    ToolTip.Tip="Opens the folder in Explorer. Copy it to keep a backup of your settings. The passwords in it only work on this PC." />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock x:Name="Summary" Classes="quiet" Text="{Binding Summary}" />
             </StackPanel>
-
-            <TextBlock Classes="section" Text="Connections" />
-            <StackPanel Orientation="Horizontal" Spacing="10">
-                <Button Content="Test SSH" Command="{Binding TestSshCommand}" IsEnabled="{Binding !IsBusy}"
-                        ToolTip.Tip="Connect to the storage box and report the result." />
-                <Button Content="Test Plex" Command="{Binding TestPlexCommand}" IsEnabled="{Binding !IsBusy}"
-                        ToolTip.Tip="Contact Plex and report how many libraries it sees." />
-            </StackPanel>
-
-            <TextBlock Classes="section" Text="Config" />
-            <StackPanel Orientation="Horizontal" Spacing="10">
-                <Button Content="Open config folder" Command="{Binding OpenConfigFolderCommand}"
-                        ToolTip.Tip="Opens the folder with your settings, the encrypted password and token, and the log." />
-            </StackPanel>
-
-            <Border Height="10" />
-            <TextBlock Classes="status" Text="{Binding Result}" />
-        </StackPanel>
+        </Grid>
     </ScrollViewer>
 </UserControl>

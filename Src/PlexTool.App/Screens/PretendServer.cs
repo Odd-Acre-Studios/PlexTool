@@ -24,6 +24,9 @@ internal sealed class PretendServer : IMediaServer
     /// <summary>What the last connection was made with.</summary>
     public (AppSettings Settings, Secrets Secrets)? LastUsed { get; private set; }
 
+    /// <summary>What a test of the connection finds.</summary>
+    public SshTestResult TestResult { get; set; } = new(true, "Connected to the server. 1 folder in the movies library.", "SHA256:pretendpretendpretendpretendpretendpretend", false);
+
     public async Task<IMediaFileSystem> ConnectAsync(AppSettings settings, Secrets secrets, CancellationToken ct = default)
     {
         LastUsed = (settings, secrets);
@@ -32,8 +35,13 @@ internal sealed class PretendServer : IMediaServer
         return Failure is null ? Files : throw Failure;
     }
 
-    public Task<SshTestResult> TestAsync(AppSettings settings, Secrets secrets, CancellationToken ct = default) =>
-        Task.FromResult(new SshTestResult(true, "Connected successfully.", "SHA256:pretend", false));
+    public async Task<SshTestResult> TestAsync(AppSettings settings, Secrets secrets, CancellationToken ct = default)
+    {
+        LastUsed = (settings, secrets);
+        if (Gate is not null)
+            await Gate.Task;
+        return TestResult;
+    }
 }
 
 /// <summary>Files and folders in memory, with the server's rules: a move never replaces anything, and only empty folders can be deleted.</summary>
@@ -46,7 +54,10 @@ internal sealed class PretendFiles : IMediaFileSystem
     public string Description => "media@files.example.com";
     public char DirectorySeparator => '/';
 
-    /// <summary>A file whose move fails.</summary>
+    /// <summary>When everything on it last changed.</summary>
+    public DateTimeOffset Changed { get; set; } = StoppedClock.Moment.AddDays(-1);
+
+    /// <summary>A file that can't be moved, or a folder that can't be deleted.</summary>
     public string? Stuck { get; set; }
 
     public IReadOnlyList<string> All
@@ -94,9 +105,9 @@ internal sealed class PretendFiles : IMediaFileSystem
         }
     }
 
-    private static IEnumerable<MediaEntry> Inside(SortedSet<string> paths, string folder, MediaEntryKind kind) => paths
+    private IEnumerable<MediaEntry> Inside(SortedSet<string> paths, string folder, MediaEntryKind kind) => paths
         .Where(path => path.LastIndexOf('/') == folder.Length && path.StartsWith(folder + "/", StringComparison.Ordinal))
-        .Select(path => new MediaEntry(path[(folder.Length + 1)..], path, kind, 0, StoppedClock.Moment.AddDays(-1)));
+        .Select(path => new MediaEntry(path[(folder.Length + 1)..], path, kind, 0, Changed));
 
     public void CreateDirectory(string path)
     {
@@ -122,7 +133,7 @@ internal sealed class PretendFiles : IMediaFileSystem
 
     public void Delete(string path)
     {
-        if (DirectoryExists(path) && List(path).Count > 0)
+        if (path == Stuck || (DirectoryExists(path) && List(path).Count > 0))
             throw new IOException("Failure");
         lock (_gate)
         {
@@ -141,11 +152,11 @@ internal sealed class PretendPlex : IPlex
 {
     public List<(string? Section, string? Path)> Scans { get; } = [];
 
-    /// <summary>When set, a scan is refused with this text.</summary>
+    /// <summary>When set, everything is refused with this text.</summary>
     public string? Refusal { get; set; }
 
     public Task<PlexResult> GetSectionsAsync(string baseUrl, string? token, CancellationToken ct = default) =>
-        Task.FromResult(new PlexResult(true, "Connected - found 2 libraries.", [new PlexSection("3", "movie", "Movies"), new PlexSection("7", "show", "TV Shows")]));
+        Task.FromResult(Refusal is not null ? new PlexResult(false, Refusal, []) : new PlexResult(true, "Connected to Plex. It has 2 libraries.", [new PlexSection("3", "movie", "Movies"), new PlexSection("7", "show", "TV Shows")]));
 
     public Task<PlexResult> RefreshAsync(string baseUrl, string? token, string? sectionId, string? scanPath, CancellationToken ct = default)
     {

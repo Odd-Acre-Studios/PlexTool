@@ -1,128 +1,78 @@
 using System.ComponentModel;
-using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PlexTool.App.Services;
 using PlexTool.Core;
+using PlexTool.Core.Settings;
 
 namespace PlexTool.App.ViewModels;
 
 /// <summary>
-/// Home for quick one-off utility actions (manual Plex scans, connection tests, open config folder).
-/// Surfaced as the Tools tab and bound to window keybindings. To add a utility: write a
-/// <c>[RelayCommand]</c> method here, add a button in ToolsView, and optionally a KeyBinding in
-/// MainWindow.axaml. Keep each action self-contained and set <see cref="Result"/> with the outcome.
+/// Small things to do by hand. To add one: a command here, a row in ToolsView and, if it should work on every page, a key in MainWindow.axaml.
+/// What came of it goes to the message bar, which is on every page.
 /// </summary>
-public sealed partial class ToolsViewModel : PageViewModel
+public sealed partial class ToolsViewModel(AppHost host, MessagesViewModel messages)
+    : WorkPageViewModel(host, messages, "Tools", Wrench, "Scan a library now, test the connections, and open the app's folder.")
 {
     private const string Wrench = "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z";
 
-    private readonly AppHost _host;
-    private readonly MessagesViewModel _messages;
+    public bool HasFolder => Host.Paths is not null;
 
-    public ToolsViewModel(AppHost host, MessagesViewModel messages)
-        : base("Tools", Wrench, "Scan a library now, test the connections, and open the app's folder.")
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private Task ScanMovies() => Scan("Asking Plex to scan the movies...", settings => settings.PlexMoviesSectionId);
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private Task ScanShows() => Scan("Asking Plex to scan the shows...", settings => settings.PlexShowsSectionId);
+
+    private Task Scan(string doing, Func<AppSettings, string?> section) => WhileBusy(doing, async () =>
     {
-        _host = host;
-        _messages = messages;
-    }
+        AppSettings settings = Host.Settings.Current;
+        PlexResult result = await Host.Plex.RefreshAsync(settings.PlexBaseUrl, Host.Secrets.Current.PlexToken, section(settings), scanPath: null);
+        Tell(result.Ok, result.Message);
+    });
 
-    /// <summary>Last action's outcome, shown in the Tools tab.</summary>
-    [ObservableProperty] private string _result = "";
-
-    [ObservableProperty] private bool _isBusy;
-
-    /// <summary>Trigger a full scan of the Movies library (Ctrl+M).</summary>
-    [RelayCommand]
-    private Task ScanMovies() => ScanAsync(MediaKind.Movie);
-
-    /// <summary>Trigger a full scan of the TV Shows library (Ctrl+T).</summary>
-    [RelayCommand]
-    private Task ScanShows() => ScanAsync(MediaKind.Show);
-
-    private async Task ScanAsync(MediaKind kind)
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private Task TestServer() => WhileBusy("Connecting to the server...", async () =>
     {
-        if (IsBusy)
-            return;
-        IsBusy = true;
-        Result = $"Requesting {(kind == MediaKind.Movie ? "Movies" : "Shows")} scan...";
+        SshTestResult result = await Host.Server.TestAsync(Host.Settings.Current, Host.Secrets.Current);
+        Tell(result.Ok, result.Message);
+    });
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private Task TestPlex() => WhileBusy("Connecting to Plex...", async () =>
+    {
+        PlexResult result = await Host.Plex.GetSectionsAsync(Host.Settings.Current.PlexBaseUrl, Host.Secrets.Current.PlexToken);
+        Tell(result.Ok, result.Message);
+    });
+
+    /// <summary>The folder with the settings, the encrypted secrets and the log.</summary>
+    [RelayCommand(CanExecute = nameof(HasFolder))]
+    private void OpenFolder()
+    {
         try
         {
-            string? sectionId = kind == MediaKind.Movie
-                ? _host.Settings.Current.PlexMoviesSectionId
-                : _host.Settings.Current.PlexShowsSectionId;
-
-            // No path -> full-section refresh.
-            PlexResult result = await _host.Plex.RefreshAsync(
-                _host.Settings.Current.PlexBaseUrl, _host.Secrets.Current.PlexToken, sectionId, scanPath: null);
-            Result = result.Message;
-            // The keys work on every page, and only the message bar is on all of them.
-            if (result.Ok)
-                _messages.Success(result.Message);
-            else
-                _messages.Warning(result.Message);
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
-    /// <summary>Verify the SSH connection to the storage box.</summary>
-    [RelayCommand]
-    private async Task TestSsh()
-    {
-        if (IsBusy)
-            return;
-        IsBusy = true;
-        Result = "Testing SSH...";
-        try
-        {
-            SshTestResult result = await _host.Server.TestAsync(_host.Settings.Current, _host.Secrets.Current);
-            Result = result.Message;
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
-    /// <summary>Verify Plex and report how many libraries it sees.</summary>
-    [RelayCommand]
-    private async Task TestPlex()
-    {
-        if (IsBusy)
-            return;
-        IsBusy = true;
-        Result = "Testing Plex...";
-        try
-        {
-            PlexResult result = await _host.Plex.GetSectionsAsync(_host.Settings.Current.PlexBaseUrl, _host.Secrets.Current.PlexToken);
-            Result = result.Message;
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
-    /// <summary>Opens the folder with the settings, the encrypted secrets and the log.</summary>
-    [RelayCommand]
-    private void OpenConfigFolder()
-    {
-        if (_host.Paths is not { } paths)
-        {
-            Result = "The demo keeps nothing, so it has no folder.";
-            return;
-        }
-        try
-        {
-            _host.Shell.Folder(paths.Root);
-            Result = $"Opened {paths.Root}";
+            Host.Shell.Folder(Host.Paths!.Root);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception)
         {
-            _host.Log.FolderNotOpened(error);
-            Result = "Could not open the config folder: " + error.Message;
+            Host.Log.FolderNotOpened(error);
+            Messages.Error($"The settings folder couldn't be opened: {error.Message}");
         }
+    }
+
+    private void Tell(bool worked, string text)
+    {
+        Summary = "";
+        if (worked)
+            Messages.Success(text);
+        else
+            Messages.Warning(text);
+    }
+
+    protected override void CanRunChanged()
+    {
+        ScanMoviesCommand.NotifyCanExecuteChanged();
+        ScanShowsCommand.NotifyCanExecuteChanged();
+        TestServerCommand.NotifyCanExecuteChanged();
+        TestPlexCommand.NotifyCanExecuteChanged();
     }
 }

@@ -1,237 +1,223 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using PlexTool.Platform;
 using PlexTool.App.Services;
 using PlexTool.Core;
 using PlexTool.Core.Naming;
 using PlexTool.Core.Planning;
+using PlexTool.Core.Settings;
 
 namespace PlexTool.App.ViewModels;
 
-/// <summary>One file in the rename preview, with a checkbox for whether to apply it.</summary>
-public sealed partial class RenameRowViewModel : ObservableObject
+/// <summary>One file of the preview, with a checkbox if it can be renamed.</summary>
+public sealed partial class RenameRowViewModel(RenameOp op, bool isPicked) : ObservableObject
 {
-    public RenameRowViewModel(RenameOp op)
+    public string SourcePath => op.SourcePath;
+    public string? TargetPath => op.TargetPath;
+    public bool CanRename => op.Status == RenameStatus.WillRename;
+
+    [ObservableProperty] public partial bool IsPicked { get; set; } = isPicked && op.Status == RenameStatus.WillRename;
+
+    public string Title => op.TargetName ?? op.SourceName;
+
+    public string Detail => op.Status switch
     {
-        SourcePath = op.SourcePath;
-        SourceName = op.SourceName;
-        TargetName = op.TargetName;
-        TargetPath = op.TargetPath;
-        Status = op.Status;
-        Actionable = op.Status == RenameStatus.WillRename;
-        IsSelected = Actionable; // default-select the ones that will actually rename
-    }
-
-    public string SourcePath { get; }
-    public string SourceName { get; }
-    public string? TargetName { get; }
-    public string? TargetPath { get; }
-    public RenameStatus Status { get; }
-
-    /// <summary>Only WillRename rows can be applied; the rest are informational.</summary>
-    public bool Actionable { get; }
-
-    [ObservableProperty] private bool _isSelected;
-
-    public string StatusText => Status switch
-    {
-        RenameStatus.WillRename => "rename",
-        RenameStatus.AlreadyCorrect => "ok",
-        RenameStatus.Collision => "collision",
-        RenameStatus.NoEpisodePattern => "no S/E",
-        _ => "",
+        RenameStatus.WillRename => "from " + op.SourceName,
+        RenameStatus.AlreadyCorrect => "Already has the right name",
+        RenameStatus.Collision => $"{op.SourceName} stays as it is, because that name is already taken",
+        _ => "Stays as it is, because its name has no season and episode, such as S01E02",
     };
 
-    /// <summary>"old -> new" for a rename, or just the name for a skip.</summary>
-    public string Change => TargetName is null ? SourceName : $"{SourceName}  ->  {TargetName}";
+    public string StateText => op.Status switch
+    {
+        RenameStatus.WillRename => "Will rename",
+        RenameStatus.AlreadyCorrect => "Correct",
+        RenameStatus.Collision => "Name taken",
+        _ => "No episode",
+    };
+
+    public bool IsGood => op.Status == RenameStatus.AlreadyCorrect;
+    public bool IsWarning => op.Status is RenameStatus.Collision or RenameStatus.NoEpisodePattern;
 }
 
 /// <summary>
-/// Backs the Rename / Normalize tab: scan a Movies or Shows library and rename media files toward
-/// Plex form, in place. Preview shows every proposed change (and skips: already-correct, collision,
-/// no season/episode); Apply renames only the checked ones. Nothing is written until Apply.
+/// Gives the files of a library the names Plex understands. They are renamed where they are and never copied, so Plex keeps what was watched.
+/// Nothing is written until Rename, and then only the picked rows.
 /// </summary>
-public sealed partial class RenameViewModel : PageViewModel
+public sealed partial class RenameViewModel(AppHost host, MessagesViewModel messages)
+    : FolderPageViewModel(host, messages, "Rename", Pencil, "Give the files of a library the names Plex understands. They stay where they are, so Plex keeps what you watched.")
 {
     private const string Pencil = "M12 20h9 M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z";
 
-    private readonly AppHost _host;
-
-    public RenameViewModel(AppHost host)
-        : base("Rename", Pencil, "Give the files of a library the names Plex understands.") => _host = host;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLocal))]
-    private OperationTarget _target = OperationTarget.Server;
-
-    [ObservableProperty] private MediaKind _kind = MediaKind.Movie;
-    [ObservableProperty] private string _localRoot = "";
-    [ObservableProperty] private string _statusText = "";
-    [ObservableProperty] private bool _isBusy;
-
-    public bool IsLocal => Target == OperationTarget.Local;
-
-    public IReadOnlyList<OperationTarget> Targets { get; } = Enum.GetValues<OperationTarget>();
-    public IReadOnlyList<MediaKind> Kinds { get; } = Enum.GetValues<MediaKind>();
+    private bool _pickingMany;
 
     public ObservableCollection<RenameRowViewModel> Rows { get; } = [];
 
-    [RelayCommand]
-    private void SelectAll()
-    {
-        foreach (RenameRowViewModel row in Rows)
-            if (row.Actionable)
-                row.IsSelected = true;
-    }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMovies), nameof(IsShows))]
+    public partial MediaKind Kind { get; private set; } = MediaKind.Movie;
+
+    public bool IsMovies => Kind == MediaKind.Movie;
+    public bool IsShows => Kind == MediaKind.Show;
+    public bool HasRows => Rows.Count > 0;
+    public int PickedCount => Rows.Count(row => row.IsPicked);
+    public string PickedText => $"{PickedCount} of {Rows.Count(row => row.CanRename)} picked";
+    public string RenameText => PickedCount == 0 ? "Rename" : "Rename " + Count(PickedCount, "file");
+
+    protected override string PreviewHint => "Preview lists every file with its new name. Nothing changes until you rename.";
+
+    private bool CanPreview => IsIdle && !NeedsSetup;
+    private bool CanRename => IsIdle && PickedCount > 0;
+    private bool CanPick => IsIdle && Rows.Any(row => row.CanRename);
+
+    partial void OnKindChanged(MediaKind value) => ForgetPreview();
 
     [RelayCommand]
-    private void SelectNone()
+    private void Choose(MediaKind kind) => Kind = kind;
+
+    [RelayCommand(CanExecute = nameof(CanPick))]
+    private void PickAll() => PickEach(true);
+
+    [RelayCommand(CanExecute = nameof(CanPick))]
+    private void PickNone() => PickEach(false);
+
+    private void PickEach(bool pick)
     {
-        foreach (RenameRowViewModel row in Rows)
-            row.IsSelected = false;
+        _pickingMany = true;
+        foreach (RenameRowViewModel row in Rows.Where(row => row.CanRename))
+            row.IsPicked = pick;
+        _pickingMany = false;
+        PickChanged();
     }
 
-    [RelayCommand]
-    private async Task PreviewAsync()
+    [RelayCommand(CanExecute = nameof(CanPreview))]
+    private Task Preview() => WhileBusy("Reading the library...", async () =>
     {
-        if (IsBusy)
-            return;
-        IsBusy = true;
-        StatusText = "Connecting and scanning...";
+        Func<IMediaFileSystem, IReadOnlyList<RenameOp>> plan = Planner();
+        Show(await OnFiles(plan), []);
+    });
+
+    [RelayCommand(CanExecute = nameof(CanRename))]
+    private Task Rename() => WhileBusy("Renaming...", async () =>
+    {
+        List<(string From, string To)> picked = [.. Rows.Where(row => row.IsPicked).Select(row => (row.SourcePath, row.TargetPath!))];
+        HashSet<string> left = [.. Rows.Where(row => row.CanRename && !row.IsPicked).Select(row => row.SourcePath)];
+        Func<IMediaFileSystem, IReadOnlyList<RenameOp>> plan = Planner();
+        (int renamed, IReadOnlyList<RenameOp>? now) = await OnFiles(files => Carry(files, picked, plan));
+
+        string text = renamed == 0 ? "Nothing was renamed." : $"Renamed {Count(renamed, "file")}.";
+        if (renamed < picked.Count)
+            text += $" {Count(picked.Count - renamed, "file")} couldn't be renamed and kept the old name.";
+        if (now is null)
+            text += " The library couldn't be read again afterwards. Preview shows how it is now.";
+        Show(now ?? [], left);
+        if (now is null)
+            Summary = "";
+        if (renamed == picked.Count && now is not null)
+            Messages.Success(text);
+        else
+            Messages.Warning(text);
+    });
+
+    /// <summary>One file that can't be renamed doesn't stop the others. Gives how many were, and what the library looks like then.</summary>
+    private static (int Renamed, IReadOnlyList<RenameOp>? Now) Carry(IMediaFileSystem files, List<(string From, string To)> picked,
+        Func<IMediaFileSystem, IReadOnlyList<RenameOp>> plan)
+    {
+        int renamed = 0;
+        foreach ((string from, string to) in picked)
+        {
+            try
+            {
+                files.Move(from, to);
+                renamed++;
+            }
+            catch (Exception)
+            {
+                // Such as a name that was taken after the preview. The count tells it.
+            }
+        }
         try
         {
-            string root = ResolveRoot();
-            IReadOnlySet<string> exts = ExtensionSet();
-            PlexNamer namer = new PlexNamer(_host.Settings.Current.NamingScheme);
-            MediaKind kind = Kind;
-
-            IMediaFileSystem fs = await CreateFileSystemAsync();
-            IReadOnlyList<RenameOp> ops = await Task.Run(() =>
-            {
-                try { return Plan(fs, root, exts, namer, kind); }
-                finally { (fs as IDisposable)?.Dispose(); }
-            });
-
-            Populate(ops);
-            StatusText = Summarize(ops);
+            return (renamed, plan(files));
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            StatusText = "Error: " + ex.Message;
-        }
-        finally
-        {
-            IsBusy = false;
+            return (renamed, null);
         }
     }
 
-    [RelayCommand]
-    private async Task ApplyAsync()
+    private Func<IMediaFileSystem, IReadOnlyList<RenameOp>> Planner()
     {
-        if (IsBusy)
-            return;
-
-        List<(string SourcePath, string Target)> toApply = Rows
-            .Where(r => r.IsSelected && r.Actionable && r.TargetPath is not null)
-            .Select(r => (r.SourcePath, Target: r.TargetPath!))
-            .ToList();
-
-        if (toApply.Count == 0)
+        AppSettings settings = Host.Settings.Current;
+        HashSet<string> extensions = new(settings.MediaExtensions, StringComparer.OrdinalIgnoreCase);
+        if (IsMovies)
         {
-            StatusText = "Select at least one file to rename (only 'rename' rows can be applied).";
-            return;
+            string movies = IsLocal ? LocalFolder() : Needed(settings.RemoteMoviesPath, "movies folder");
+            return files => RenamePlanner.PlanMovies(files, movies, extensions);
         }
-
-        IsBusy = true;
-        StatusText = $"Renaming {toApply.Count} file(s)...";
-        try
-        {
-            string root = ResolveRoot();
-            IReadOnlySet<string> exts = ExtensionSet();
-            PlexNamer namer = new PlexNamer(_host.Settings.Current.NamingScheme);
-            MediaKind kind = Kind;
-
-            IMediaFileSystem fs = await CreateFileSystemAsync();
-            (int renamed, int failed, IReadOnlyList<RenameOp> fresh) = await Task.Run(() =>
-            {
-                try
-                {
-                    int ok = 0, bad = 0;
-                    foreach ((string source, string target) in toApply)
-                    {
-                        try { fs.Move(source, target); ok++; }
-                        catch { bad++; } // e.g. a collision that appeared between preview and apply
-                    }
-                    return (ok, bad, Plan(fs, root, exts, namer, kind));
-                }
-                finally
-                {
-                    (fs as IDisposable)?.Dispose();
-                }
-            });
-
-            Populate(fresh);
-            string failNote = failed > 0 ? $" {failed} failed (likely a collision)." : "";
-            StatusText = $"Renamed {renamed} file(s).{failNote} " + Summarize(fresh);
-        }
-        catch (Exception ex)
-        {
-            StatusText = "Error: " + ex.Message;
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+        string shows = IsLocal ? LocalFolder() : Needed(settings.RemoteShowsPath, "shows folder");
+        PlexNamer namer = new(settings.NamingScheme);
+        return files => RenamePlanner.PlanShows(files, shows, extensions, namer);
     }
 
-    private static IReadOnlyList<RenameOp> Plan(
-        IMediaFileSystem fs, string root, IReadOnlySet<string> exts, PlexNamer namer, MediaKind kind) =>
-        kind == MediaKind.Movie
-            ? RenamePlanner.PlanMovies(fs, root, exts)
-            : RenamePlanner.PlanShows(fs, root, exts, namer);
-
-    private void Populate(IReadOnlyList<RenameOp> ops)
+    /// <param name="left">Files that were left out before and stay so.</param>
+    private void Show(IReadOnlyList<RenameOp> plan, HashSet<string> left)
     {
+        foreach (RenameRowViewModel row in Rows)
+            row.PropertyChanged -= OnRowChanged;
         Rows.Clear();
-        foreach (RenameOp op in ops)
-            Rows.Add(new RenameRowViewModel(op));
-    }
-
-    private static string Summarize(IReadOnlyList<RenameOp> ops)
-    {
-        int rename = ops.Count(o => o.Status == RenameStatus.WillRename);
-        int ok = ops.Count(o => o.Status == RenameStatus.AlreadyCorrect);
-        int collision = ops.Count(o => o.Status == RenameStatus.Collision);
-        int noSe = ops.Count(o => o.Status == RenameStatus.NoEpisodePattern);
-        return $"{rename} to rename, {ok} already correct, {collision} collision(s), {noSe} without S/E.";
-    }
-
-    private IReadOnlySet<string> ExtensionSet() =>
-        new HashSet<string>(_host.Settings.Current.MediaExtensions, StringComparer.OrdinalIgnoreCase);
-
-    private async Task<IMediaFileSystem> CreateFileSystemAsync()
-    {
-        if (Target == OperationTarget.Local)
-            return new LocalMediaFileSystem();
-        return await _host.Server.ConnectAsync(_host.Settings.Current, _host.Secrets.Current);
-    }
-
-    private string ResolveRoot()
-    {
-        if (Target == OperationTarget.Local)
+        foreach (RenameOp op in plan)
         {
-            if (string.IsNullOrWhiteSpace(LocalRoot))
-                throw new InvalidOperationException("Pick a local root folder first.");
-            if (!Directory.Exists(LocalRoot))
-                throw new InvalidOperationException("The local root folder does not exist.");
-            return LocalRoot;
+            RenameRowViewModel row = new(op, !left.Contains(op.SourcePath));
+            row.PropertyChanged += OnRowChanged;
+            Rows.Add(row);
         }
+        Summary = Words(plan);
+        OnPropertyChanged(nameof(HasRows));
+        PickChanged();
+    }
 
-        string root = Kind == MediaKind.Movie ? _host.Settings.Current.RemoteMoviesPath : _host.Settings.Current.RemoteShowsPath;
-        if (string.IsNullOrWhiteSpace(root))
-            throw new InvalidOperationException(
-                $"Configure the {(Kind == MediaKind.Movie ? "Movies" : "Shows")} root in Settings first.");
-        return root;
+    protected override void ForgetPreview()
+    {
+        if (IsBusy)
+            return;
+        Show([], []);
+        Summary = "";
+    }
+
+    private void OnRowChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!_pickingMany)
+            PickChanged();
+    }
+
+    private void PickChanged()
+    {
+        OnPropertyChanged(nameof(PickedText));
+        OnPropertyChanged(nameof(RenameText));
+        RenameCommand.NotifyCanExecuteChanged();
+    }
+
+    protected override void CanRunChanged()
+    {
+        PreviewCommand.NotifyCanExecuteChanged();
+        RenameCommand.NotifyCanExecuteChanged();
+        PickAllCommand.NotifyCanExecuteChanged();
+        PickNoneCommand.NotifyCanExecuteChanged();
+    }
+
+    private static string Words(IReadOnlyList<RenameOp> plan)
+    {
+        if (plan.Count == 0)
+            return "No video or subtitle files were found.";
+        List<string> parts = [Number(RenameStatus.WillRename) + " to rename", Number(RenameStatus.AlreadyCorrect) + " already correct"];
+        if (Number(RenameStatus.Collision) is > 0 and int taken)
+            parts.Add($"{taken} whose name is taken");
+        if (Number(RenameStatus.NoEpisodePattern) is > 0 and int unknown)
+            parts.Add($"{unknown} without an episode");
+        return string.Join(", ", parts) + ".";
+
+        int Number(RenameStatus status) => plan.Count(op => op.Status == status);
     }
 }

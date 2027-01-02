@@ -29,7 +29,7 @@ internal sealed class PretendWorld
 
     public AppHost CreateHost(StageSetup setup, Stage stage, TimeProvider time)
     {
-        AppParts parts = new(stage.SettingsFile, Secrets, Server, Plex, stage.Log, stage.Updater, stage.Shell, time, setup.Pc);
+        AppParts parts = new(stage.SettingsFile, Secrets, Server, Plex, stage.Log, stage.Updater, stage.Shell, time, setup.Copy == Copy.Installed ? stage.AutoStart : null, setup.Pc);
         return setup.Copy == Copy.Demo ? AppHost.CreateDemo(parts) : new AppHost(setup.Copy, new AppPaths(@"C:\Nowhere"), parts);
     }
 

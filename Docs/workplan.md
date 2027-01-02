@@ -24,16 +24,15 @@ Next:
 
 - [x] **The window with its side rail and the Import page** on `avalonia-template`, with settings, secrets, updates, logs and single instance. 2027-01-01.
 - [x] **A second launch can close the open app before it saves**: gone with the template's updates part, which installs on quit.
-- [ ] **The rest of the shared app standard**, after Matt has seen the window: Rename, Cleanup, Tools and Settings in the same look, the "This app" card with
-  "Skip this version", Start with Windows, the portable copy. `parts.txt` says what is missing.
-- [ ] **Import can still start without a preview**, as in 0.1.3, while `CLAUDE.md` asks for a preview first. Matt decides.
-- [ ] **A waiting build gives way to a newer one** (second half of the build queue). Comes with the template's `ci.yml`.
+- [x] **The rest of the shared app standard**: Rename, Cleanup, Tools and Settings in the same look, the "This app" card with "Skip this version", Start with
+  Windows, and the portable copy. 2027-01-02.
+- [x] **Import can start without a preview**, as in 0.1.3. Matt decided on 2027-01-02 that it stays so; Rename and Cleanup always preview first.
+- [x] **A waiting build gives way to a newer one**: in since the template's `ci.yml`. 2027-01-02. Not yet seen on GitHub.
 
 ## Current state
 
-- **Phase**: P5 code-complete (Cleanup) - all five operations built. P6 (polish + live end-to-end
-  verify) is next. Server-side write access is set up and New Structure/import writes are confirmed
-  working on the real server.
+- **Phase**: everything is built and on `avalonia-template` (2027-01-02). Next is P6, trying it in an installed copy against the real server: see
+  `Docs/HANDOFF.md`. The phases below are history, and name files and buttons as they were then.
 
 ### P5 - Cleanup  [CODE-COMPLETE]
 - Core: `Cleanup/EmptyFolderScanner.FindRemovable` - pure, single-snapshot, returns empty dirs

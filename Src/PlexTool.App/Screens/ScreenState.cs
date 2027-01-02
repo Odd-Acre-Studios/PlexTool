@@ -1,3 +1,5 @@
+using System.Windows.Input;
+using Avalonia.Controls;
 using PlexTool.App.Services;
 using PlexTool.App.ViewModels;
 using PlexTool.Core;
@@ -63,19 +65,123 @@ internal sealed record ScreenState(string Name, StageSetup Setup, Action<Stage>?
         }),
         new("import-long-names", InUse, stage => LongNames(stage)),
 
-        // The pages that still look the old way
+        // Rename
+        new("rename-first-run", New, stage => Open(stage, stage.Model.Pages[1])),
         new("rename", InUse, stage => Open(stage, stage.Model.Pages[1])),
-        new("rename-preview", InUse, stage =>
+        new("rename-this-pc", InUse, stage => { Open(stage, Rename(stage)); Rename(stage).ChooseTargetCommand.Execute(OperationTarget.Local); Rename(stage).LocalRoot = @"D:\Media\Movies"; }),
+        new("rename-loading", InUse, stage =>
         {
-            stage.World.Server.Files.Add("/srv/media/movies/Paper Moons (2021)/paper.moons.2021.mkv");
-            Open(stage, stage.Model.Pages[1]);
-            RenameViewModel page = (RenameViewModel)stage.Model.Pages[1];
-            page.PreviewCommand.Execute(null);
-            PretendWorld.WaitFor(stage, () => !page.IsBusy);
+            stage.World.Server.Gate = new TaskCompletionSource();
+            Open(stage, Rename(stage));
+            Rename(stage).PreviewCommand.Execute(null);
         }),
+        new("rename-preview", InUse, stage => PreviewShows(stage)),
+        new("rename-nothing-picked", InUse, stage =>
+        {
+            PreviewShows(stage);
+            Rename(stage).PickNoneCommand.Execute(null);
+        }),
+        new("rename-partly-done", InUse, stage =>
+        {
+            PreviewShows(stage);
+            stage.World.Server.Files.Stuck = "/srv/media/shows/Harbor Lights/Season 01/harbor.lights.s01e04.mkv";
+            Do(stage, Rename(stage), Rename(stage).RenameCommand);
+        }),
+        new("rename-library-empty", InUse, stage =>
+        {
+            stage.World.Server.Files.Delete("/srv/media/movies/Quiet River (2016)/Quiet River (2016).mkv");
+            Open(stage, Rename(stage));
+            Do(stage, Rename(stage), Rename(stage).PreviewCommand);
+        }),
+        new("rename-no-connection", InUse, stage =>
+        {
+            stage.World.Server.Failure = new IOException("No connection could be made because the server didn't answer.");
+            Open(stage, Rename(stage));
+            Do(stage, Rename(stage), Rename(stage).PreviewCommand);
+        }),
+
+        // Cleanup
+        new("cleanup-first-run", New, stage => Open(stage, stage.Model.Pages[2])),
         new("cleanup", InUse, stage => Open(stage, stage.Model.Pages[2])),
+        new("cleanup-other-folder", InUse, stage => { Open(stage, Cleanup(stage)); Cleanup(stage).ChooseCommand.Execute(CleanupFolder.Custom); }),
+        new("cleanup-this-pc", InUse, stage => { Open(stage, Cleanup(stage)); Cleanup(stage).ChooseTargetCommand.Execute(OperationTarget.Local); }),
+        new("cleanup-preview", InUse, stage => PreviewCleanup(stage)),
+        new("cleanup-done", InUse, stage =>
+        {
+            PreviewCleanup(stage);
+            Do(stage, Cleanup(stage), Cleanup(stage).DeleteCommand);
+        }),
+        new("cleanup-partly-done", InUse, stage =>
+        {
+            PreviewCleanup(stage);
+            stage.World.Server.Files.Stuck = "/srv/media/downloads/Old.Show.S02/Extras";
+            stage.World.Server.Files.Add("/srv/media/downloads/Gray.Harbor.2011/gray.harbor.mkv");
+            Do(stage, Cleanup(stage), Cleanup(stage).DeleteCommand);
+        }),
+        new("cleanup-nothing-found", InUse, stage =>
+        {
+            Open(stage, Cleanup(stage));
+            Do(stage, Cleanup(stage), Cleanup(stage).PreviewCommand);
+        }),
+
+        // Tools
         new("tools", InUse, stage => Open(stage, stage.Model.Tools)),
-        new("settings", InUse, stage => Open(stage, stage.Model.Settings)),
+        new("tools-testing", InUse, stage =>
+        {
+            stage.World.Server.Gate = new TaskCompletionSource();
+            Open(stage, stage.Model.Tools);
+            stage.Model.Tools.TestServerCommand.Execute(null);
+        }),
+        new("tools-plex-refused", InUse, stage =>
+        {
+            stage.World.Plex.Refusal = "Plex rejected the token (401).";
+            Open(stage, stage.Model.Tools);
+            stage.Model.Tools.TestPlexCommand.Execute(null);
+        }),
+
+        // Settings
+        new("settings-first-run", New, stage => Open(stage, stage.Model.Settings)),
+        new("settings-server", InUse, stage => Settings(stage, "SshHost")),
+        new("settings-plex", InUse, stage =>
+        {
+            stage.Model.Settings.LoadLibrariesCommand.Execute(null);
+            Settings(stage, "PlexMountPrefix");
+        }),
+        new("settings-plex-refused", InUse, stage =>
+        {
+            stage.World.Plex.Refusal = "Plex rejected the token (401).";
+            stage.Model.Settings.LoadLibrariesCommand.Execute(null);
+            Settings(stage, "MoviesLibrary");
+        }),
+        new("settings-token-help", InUse, stage =>
+        {
+            Settings(stage, "TokenHelp");
+            stage.Model.Settings.ToggleTokenHelpCommand.Execute(null);
+            stage.Settle();
+            stage.Named<Control>("ShowsLibrary").BringIntoView();
+        }),
+        new("settings-password", InUse, stage =>
+        {
+            stage.Model.Settings.SshAuthMethod = SshAuthMethod.Password;
+            stage.Model.Settings.SshPassword = "pretend";
+            stage.Model.Settings.ShowSecrets = true;
+            stage.Model.Settings.TestServerCommand.Execute(null);
+            Settings(stage, "TestServer");
+        }),
+        new("settings-cleanup", InUse, stage => Settings(stage, "CleanupExclusions")),
+        new("settings-this-app", InUse, stage =>
+        {
+            stage.AutoStart.Turn(true);
+            Settings(stage, "ThisApp");
+        }),
+        new("settings-update-ready", InUse, stage =>
+        {
+            stage.Updater.Offered = "1.4.0";
+            _ = stage.Host.Updates.CheckAsync();
+            Settings(stage, "ThisApp");
+        }),
+        new("settings-portable", InUse with { Copy = Copy.Portable }, stage => Settings(stage, "ThisApp")),
+        new("settings-demo", InUse with { Copy = Copy.Demo }, stage => Settings(stage, "ThisApp")),
 
         // Messages
         new("message-settings-unreadable", new StageSetup(Settings: "{ broken")),
@@ -97,26 +203,87 @@ internal sealed record ScreenState(string Name, StageSetup Setup, Action<Stage>?
             Run(stage, preview: true);
         }),
         new("smallest-first-run", New with { Width = 900, Height = 560 }),
-        new("smallest-rename", Smallest, stage => Open(stage, stage.Model.Pages[1])),
-        new("smallest-settings", Smallest, stage => Open(stage, stage.Model.Settings)),
+        new("smallest-rename", Smallest, stage =>
+        {
+            LongShow(stage);
+            PreviewShows(stage);
+        }),
+        new("smallest-cleanup", Smallest, stage =>
+        {
+            LongShow(stage);
+            PreviewCleanup(stage);
+        }),
+        new("smallest-tools", Smallest, stage => Open(stage, stage.Model.Tools)),
+        new("smallest-settings", Smallest, stage => Settings(stage, "SshPrivateKeyPath")),
+        new("smallest-this-app", Smallest, stage => Settings(stage, "ThisApp")),
         new("wide-import", Wide, stage =>
         {
             PickShow(stage);
             Run(stage, preview: true);
         }),
+        new("wide-rename", Wide, stage => PreviewShows(stage)),
+        new("wide-settings", Wide, stage => Open(stage, stage.Model.Settings)),
         new("scale-150-import", InUse with { Scaling = 1.5 }, stage =>
         {
             PickMovie(stage);
             Run(stage, preview: true);
         }),
+        new("scale-150-cleanup", InUse with { Scaling = 1.5 }, stage => PreviewCleanup(stage)),
+        new("scale-200-settings", InUse with { Scaling = 2 }, stage => Settings(stage, "SshHost")),
     ];
 
     private static ImportPageViewModel Import(Stage stage) => (ImportPageViewModel)stage.Model.Pages[0];
+
+    private static RenameViewModel Rename(Stage stage) => (RenameViewModel)stage.Model.Pages[1];
+
+    private static CleanupViewModel Cleanup(Stage stage) => (CleanupViewModel)stage.Model.Pages[2];
 
     private static void Open(Stage stage, PageViewModel page)
     {
         stage.Model.OpenCommand.Execute(page);
         stage.Settle();
+    }
+
+    /// <summary>Opens Settings with the named control in sight.</summary>
+    private static void Settings(Stage stage, string control)
+    {
+        Open(stage, stage.Model.Settings);
+        stage.Named<Control>(control).BringIntoView();
+    }
+
+    private static void Do(Stage stage, WorkPageViewModel page, ICommand command)
+    {
+        command.Execute(null);
+        PretendWorld.WaitFor(stage, () => page.IsIdle);
+    }
+
+    /// <summary>A library with some of everything: names to change, a right one, a taken one and one that says nothing.</summary>
+    private static void PreviewShows(Stage stage)
+    {
+        const string season = "/srv/media/shows/Harbor Lights/Season 01/";
+        stage.World.Server.Files.Add(season + "harbor.lights.s01e01.720p.mkv", season + "harbor.lights.s01e02.mkv", season + "harbor.lights.s01e03.mkv",
+            season + "harbor.lights.s01e04.mkv", season + "harbor.lights.s01e04.en.srt", season + "Trailer.mp4");
+        Open(stage, Rename(stage));
+        Rename(stage).ChooseCommand.Execute(MediaKind.Show);
+        Do(stage, Rename(stage), Rename(stage).PreviewCommand);
+    }
+
+    private static void PreviewCleanup(Stage stage)
+    {
+        foreach (string folder in new[] { "Gray.Harbor.2011", "Old.Show.S02/Extras", "Old.Show.S02/Subs", "Paper Moons (2021)" })
+            stage.World.Server.Files.CreateDirectory("/srv/media/downloads/" + folder);
+        Open(stage, Cleanup(stage));
+        Do(stage, Cleanup(stage), Cleanup(stage).PreviewCommand);
+    }
+
+    private static void LongShow(Stage stage)
+    {
+        string name = string.Join(' ', Enumerable.Repeat("A Very Long Name That Goes On", 6));
+        for (int i = 1; i <= 30; i++)
+        {
+            stage.World.Server.Files.Add($"/srv/media/shows/{name}/Season 01/{name}.s01e{i:00}.mkv");
+            stage.World.Server.Files.CreateDirectory($"/srv/media/downloads/{name}/{name} {i:00}");
+        }
     }
 
     private static void Load(Stage stage) => Load(stage, succeeds: true);

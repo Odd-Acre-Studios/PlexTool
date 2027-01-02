@@ -6,38 +6,22 @@ using PlexTool.App.ViewModels;
 
 namespace PlexTool.App.Views;
 
-public partial class SettingsView : UserControl
+public sealed partial class SettingsView : UserControl
 {
     public SettingsView() => InitializeComponent();
 
-    // The OS file picker needs a TopLevel, which the View has and the ViewModel does not.
-    // The View opens the dialog and writes the chosen path back into the bound VM property.
-    private async void BrowseKey(object? sender, RoutedEventArgs e)
+    private async void BrowseForKey(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not SettingsViewModel vm)
+        if (DataContext is not SettingsViewModel settings || TopLevel.GetTopLevel(this) is not { } window)
             return;
-        TopLevel? top = TopLevel.GetTopLevel(this);
-        if (top is null)
-            return;
-
-        IReadOnlyList<IStorageFile> files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Select SSH private key",
-            AllowMultiple = false,
-        });
-
-        if (files.Count > 0)
-            vm.SshPrivateKeyPath = files[0].Path.LocalPath;
+        IReadOnlyList<IStorageFile> picked = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Pick the file with your private key" });
+        if (picked.Count > 0 && picked[0].TryGetLocalPath() is { } file)
+            settings.SshPrivateKeyPath = file;
     }
 
-    // Copies the "read the Plex token from Preferences.xml" command to the clipboard so the user
-    // can paste it into an SSH session on the Plex server.
     private async void CopyTokenCommand(object? sender, RoutedEventArgs e)
     {
-        TopLevel? top = TopLevel.GetTopLevel(this);
-        if (top?.Clipboard is null)
-            return;
-        if (this.FindControl<TextBox>("TokenCommandBox") is { Text: { } command })
-            await top.Clipboard.SetTextAsync(command);
+        if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(TokenCommand.Text);
     }
 }

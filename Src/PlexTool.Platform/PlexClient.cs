@@ -17,7 +17,7 @@ public sealed class PlexClient : IPlex
     public async Task<PlexResult> GetSectionsAsync(string baseUrl, string? token, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(baseUrl))
-            return new PlexResult(false, "Enter the Plex base URL first (e.g. http://192.0.2.10:32400).", []);
+            return new PlexResult(false, "Enter the address of Plex in Settings first, such as http://192.0.2.10:32400.", []);
 
         try
         {
@@ -40,8 +40,8 @@ public sealed class PlexClient : IPlex
                 .ToList() ?? [];
 
             return sections.Count == 0
-                ? new PlexResult(true, "Connected, but no library sections were returned.", sections)
-                : new PlexResult(true, $"Connected - found {sections.Count} librarie(s).", sections);
+                ? new PlexResult(true, "Connected to Plex, but it has no libraries.", sections)
+                : new PlexResult(true, $"Connected to Plex. It has {sections.Count} {(sections.Count == 1 ? "library" : "libraries")}.", sections);
         }
         catch (TaskCanceledException)
         {
@@ -66,9 +66,9 @@ public sealed class PlexClient : IPlex
         string baseUrl, string? token, string? sectionId, string? scanPath, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(baseUrl))
-            return new PlexResult(false, "No Plex base URL configured - skipped the library scan.", []);
+            return new PlexResult(false, "The address of Plex isn't in Settings yet, so there was no scan.", []);
         if (string.IsNullOrWhiteSpace(sectionId))
-            return new PlexResult(false, "No Plex library mapped for this type - skipped the scan (set it in Settings).", []);
+            return new PlexResult(false, "Settings doesn't say which Plex library this is, so there was no scan.", []);
 
         try
         {

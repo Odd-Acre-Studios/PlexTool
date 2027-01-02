@@ -46,10 +46,10 @@ public sealed class WindowTests
     /// <summary>Every page of the old window is still there, one click away.</summary>
     [Theory]
     [InlineData("Import", "Load")]
-    [InlineData("Rename", "Apply selected")]
+    [InlineData("Rename", "Rename")]
     [InlineData("Cleanup", "Delete")]
-    [InlineData("Tools", "Test SSH")]
-    [InlineData("Settings", "Save settings")]
+    [InlineData("Tools", "Scan")]
+    [InlineData("Settings", "Test connection")]
     public Task TheRailOpensEveryPageAndShowsWhereYouAre(string page, string button) => TestApp.Run(() =>
     {
         using UiHarness ui = new(settings: PretendWorld.SetUp);
@@ -83,44 +83,50 @@ public sealed class WindowTests
         ui.Messages.Should().Equal("Plex library scan triggered.");
     });
 
-    [Fact]
-    public Task ToolsOpensTheFolderOfThisCopy() => TestApp.Run(() =>
+    [Theory]
+    [InlineData("Tools", "OpenFolder", @"C:\Nowhere")]
+    [InlineData("Settings", "OpenSettingsFolder", @"C:\Nowhere")]
+    [InlineData("Settings", "OpenLogs", @"C:\Nowhere\logs")]
+    public Task TheFolderButtonsOpenThisCopysFoldersAndTheDemoHasNone(string page, string button, string folder) => TestApp.Run(() =>
     {
-        using UiHarness ui = new();
-        ui.Click(ui.RailEntry("Tools"));
-        ui.Click(ui.All<Button>().Single(button => button.Content is "Open config folder"));
+        using UiHarness ui = new UiHarness().Open(page);
+        ui.ClickOn(button);
+        ui.Shell.Opened.Should().Equal(folder);
 
-        ui.Shell.Opened.Should().Equal(@"C:\Nowhere");
+        using UiHarness demo = new UiHarness(demo: true).Open(page);
+        demo.Named<Button>(button).IsEffectivelyEnabled.Should().BeFalse();
     });
 
-    /// <summary>The page saves everything it shows at once, and must leave alone what it doesn't show.</summary>
-    [Fact]
-    public Task SavingTheSettingsPageKeepsTheWindowAndTheSkippedUpdate() => TestApp.Run(() =>
+    [Theory]
+    [InlineData("Import")]
+    [InlineData("Rename")]
+    [InlineData("Cleanup")]
+    [InlineData("Tools")]
+    [InlineData("Settings")]
+    public Task EverythingAPersonCanUseHasATooltipAndAName(string page) => TestApp.Run(() =>
     {
-        using UiHarness ui = new(settings: """{ "window": { "x": 40, "y": 50, "width": 1000, "height": 700 }, "skippedUpdateVersion": "0.1.2", "sshHost": "old.example.com" }""");
-        ui.Click(ui.RailEntry("Settings"));
-        TextBox host = ui.All<TextBox>().First(box => box.Text == "old.example.com");
-        ui.Click(host);
-        ui.Press(PhysicalKey.A, RawInputModifiers.Control);
-        ui.Type("new.example.com");
-        ui.Click(ui.All<Button>().Single(button => button.Content is "Save settings"));
-
-        ui.Host.Settings.Current.SshHost.Should().Be("new.example.com");
-        ui.Host.Settings.Current.SkippedUpdateVersion.Should().Be("0.1.2");
-        ui.Host.Settings.Current.Window!.X.Should().Be(40);
-        ui.SettingsFile.Text.Should().Contain("new.example.com", "the page says it is saved");
-    });
-
-    [Fact]
-    public Task EverythingOnImportHasATooltipAndAName() => TestApp.Run(() =>
-    {
-        using UiHarness ui = new(settings: PretendWorld.SetUp);
-        List<Control> usable = [.. ui.All<Control>().Where(control => control is Button or TextBox or NumericUpDown or CheckBox
+        using UiHarness ui = new UiHarness(settings: PretendWorld.SetUp).Open(page);
+        List<Control> usable = [.. ui.All<Control>().Where(control => control is Button or TextBox or NumericUpDown or CheckBox or ComboBox or ToggleSwitch
             && control.IsEffectivelyVisible && control.TemplatedParent is null)];
 
         usable.Should().HaveCountGreaterThan(8);
         usable.Where(control => ToolTip.GetTip(control) is not string { Length: > 0 }).Should().BeEmpty();
         usable.Where(control => AutomationProperties.GetName(control) is null or "" && control is not ContentControl { Content: string }).Should().BeEmpty();
+    });
+
+    /// <summary>Fluent draws the hint of a list with nothing chosen at half strength, and dimmer still while the list can't be used.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task TheHintInAListWithNothingChosenIsDrawnAtFullStrength(bool enabled) => TestApp.Run(() =>
+    {
+        using UiHarness ui = new();
+        ui.Window.Content = new ComboBox { PlaceholderText = "Nothing chosen", IsEnabled = enabled };
+        ui.Settle();
+        TextBlock hint = ui.All<TextBlock>().Single(text => text.Text == "Nothing chosen");
+
+        hint.GetSelfAndVisualAncestors().Select(visual => visual.Opacity).Should().OnlyContain(opacity => opacity == 1);
+        ((ISolidColorBrush)hint.Foreground!).Opacity.Should().Be(1);
     });
 
     /// <summary>Fluent's own disabled fields are light gray, which glares on this dark page.</summary>

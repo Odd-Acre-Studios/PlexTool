@@ -51,18 +51,13 @@ public sealed record ImportRow(ImportRowState State, string Source, string? Targ
 /// Moves something from the server's staging folder into the library under its Plex name, then asks Plex to scan it. Staging and the library are on
 /// the same disk, so a move is a rename on the server and takes no time. Nothing is written until Import.
 /// </summary>
-public sealed partial class ImportPageViewModel : PageViewModel
+public sealed partial class ImportPageViewModel : WorkPageViewModel
 {
     private const string ArrowIntoTray = "M12 3v12 M7 10l5 5 5-5 M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4";
 
-    private readonly AppHost _host;
-    private readonly MessagesViewModel _messages;
-
     public ImportPageViewModel(AppHost host, MessagesViewModel messages)
-        : base("Import", ArrowIntoTray, "Move new downloads from the staging folder into the library, with names Plex understands.")
+        : base(host, messages, "Import", ArrowIntoTray, "Move new downloads from the staging folder into the library, with names Plex understands.")
     {
-        _host = host;
-        _messages = messages;
         Year = host.Time.GetLocalNow().Year;
         host.Settings.Changed += _ => OnPropertyChanged(nameof(NeedsSetup));
     }
@@ -71,7 +66,7 @@ public sealed partial class ImportPageViewModel : PageViewModel
     public ObservableCollection<ImportRow> Rows { get; } = [];
 
     /// <summary>Nothing can be listed before the server and its staging folder are in the settings.</summary>
-    public bool NeedsSetup => string.IsNullOrWhiteSpace(_host.Settings.Current.SshHost) || string.IsNullOrWhiteSpace(_host.Settings.Current.StagingPath);
+    public bool NeedsSetup => string.IsNullOrWhiteSpace(Host.Settings.Current.SshHost) || string.IsNullOrWhiteSpace(Host.Settings.Current.StagingPath);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EmptyText), nameof(IsListEmpty), nameof(CountText))]
@@ -91,15 +86,6 @@ public sealed partial class ImportPageViewModel : PageViewModel
     [ObservableProperty] public partial bool RemoveSourceWhenEmpty { get; set; } = true;
     [ObservableProperty] public partial bool TriggerPlexScan { get; set; } = true;
 
-    /// <summary>What the rows below come down to, or what is going on.</summary>
-    [ObservableProperty] public partial string Summary { get; private set; } = "";
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsIdle))]
-    [NotifyCanExecuteChangedFor(nameof(LoadCommand), nameof(PreviewCommand), nameof(ImportCommand))]
-    public partial bool IsBusy { get; private set; }
-
-    public bool IsIdle => !IsBusy;
     public bool IsMovie => Kind == MediaKind.Movie;
     public bool IsShow => Kind == MediaKind.Show;
     public bool HasSelection => Selected is not null;
@@ -111,7 +97,6 @@ public sealed partial class ImportPageViewModel : PageViewModel
         ? "Preview shows where each file goes. Nothing changes until you import."
         : "Pick something on the left to import it.";
 
-    private bool CanLoad => !IsBusy;
     private bool CanRun => !IsBusy && HasSelection;
 
     partial void OnSelectedChanged(StagingItem? value)
@@ -138,10 +123,10 @@ public sealed partial class ImportPageViewModel : PageViewModel
     [RelayCommand]
     private void Choose(MediaKind kind) => Kind = kind;
 
-    [RelayCommand(CanExecute = nameof(CanLoad))]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task Load() => WhileBusy("Looking in the staging folder...", async () =>
     {
-        string staging = Needed(_host.Settings.Current.StagingPath, "staging folder");
+        string staging = Needed(Host.Settings.Current.StagingPath, "staging folder");
         List<StagingItem> found = await OnServer(files => files.List(staging)
             .OrderByDescending(entry => entry.IsDirectory)
             .ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
@@ -184,8 +169,8 @@ public sealed partial class ImportPageViewModel : PageViewModel
             text += " The empty staging folder is gone.";
         if (moved > 0 && TriggerPlexScan)
         {
-            AppSettings settings = _host.Settings.Current;
-            PlexResult scan = await _host.Plex.RefreshAsync(settings.PlexBaseUrl, _host.Secrets.Current.PlexToken,
+            AppSettings settings = Host.Settings.Current;
+            PlexResult scan = await Host.Plex.RefreshAsync(settings.PlexBaseUrl, Host.Secrets.Current.PlexToken,
                 kind == MediaKind.Movie ? settings.PlexMoviesSectionId : settings.PlexShowsSectionId, settings.ToPlexPath(done.Folder));
             text += " " + scan.Message;
             smooth &= scan.Ok;
@@ -198,9 +183,9 @@ public sealed partial class ImportPageViewModel : PageViewModel
             ItemsChanged();
         }
         if (smooth)
-            _messages.Success(text);
+            Messages.Success(text);
         else
-            _messages.Warning(text);
+            Messages.Warning(text);
     });
 
     private sealed record Done(IReadOnlyList<ImportRow> Rows, string Folder, bool SourceRemoved, bool SourceIsGone);
@@ -246,7 +231,7 @@ public sealed partial class ImportPageViewModel : PageViewModel
     /// <summary>Checks the choices, and gives the plan they lead to.</summary>
     private Func<IMediaFileSystem, ImportPlan> Planner()
     {
-        AppSettings settings = _host.Settings.Current;
+        AppSettings settings = Host.Settings.Current;
         string source = Selected!.FullPath;
         string name = Name.Trim();
         int year = Year;
@@ -265,40 +250,11 @@ public sealed partial class ImportPageViewModel : PageViewModel
         return files => ImportPlanner.PlanMovie(files, source, movies, namer, name, year, extensions);
     }
 
-    private static string Needed(string path, string what) =>
-        string.IsNullOrWhiteSpace(path) ? throw new InvalidOperationException($"The {what} isn't in Settings yet.") : path;
-
-    /// <summary>Connects, works off the UI thread, and disconnects.</summary>
-    private Task<T> OnServer<T>(Func<IMediaFileSystem, T> work)
+    protected override void CanRunChanged()
     {
-        AppSettings settings = _host.Settings.Current;
-        Secrets secrets = _host.Secrets.Current;
-        return Task.Run(async () =>
-        {
-            IMediaFileSystem files = await _host.Server.ConnectAsync(settings, secrets);
-            using IDisposable? connection = files as IDisposable;
-            return work(files);
-        });
-    }
-
-    private async Task WhileBusy(string doing, Func<Task> work)
-    {
-        IsBusy = true;
-        string before = Summary;
-        Summary = doing;
-        try
-        {
-            await work();
-        }
-        catch (Exception error)
-        {
-            Summary = before;
-            _messages.Error(error.Message);
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+        LoadCommand.NotifyCanExecuteChanged();
+        PreviewCommand.NotifyCanExecuteChanged();
+        ImportCommand.NotifyCanExecuteChanged();
     }
 
     private void Show(IReadOnlyList<ImportRow> rows, string summary)
@@ -331,8 +287,6 @@ public sealed partial class ImportPageViewModel : PageViewModel
         string stay = plan.Files.Count > move ? $" {Count(plan.Files.Count - move, "file")} will stay." : "";
         return $"{Count(move, "file")} will move to {plan.ScanPath}.{stay}";
     }
-
-    private static string Count(int number, string what) => number == 1 ? $"1 {what}" : $"{number} {what}s";
 
     private static string WithoutExtension(string fileName)
     {
