@@ -39,6 +39,14 @@
             </Grid>
         </Border>
 
+        <Border Name="NoticeBar" DockPanel.Dock="Top" Background="#7A4B00" Padding="12,8"
+                IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock VerticalAlignment="Center" Foreground="White" TextWrapping="Wrap" Text="{Binding Notice}" />
+                <Button Grid.Column="1" Margin="8,0,0,0" Content="Close" Command="{Binding CloseNoticeCommand}" />
+            </Grid>
+        </Border>
+
         <TabControl Margin="8">
             <TabItem Header="Import">
                 <views:ImportView DataContext="{Binding Import}" />

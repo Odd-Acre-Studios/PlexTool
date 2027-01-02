@@ -127,8 +127,8 @@ matches `/srv/plex-media-extra`).
 
 Two files under `%APPDATA%\PlexTool` (per-user, ACL'd, outside the repo):
 
-- `settings.json` - non-secret `AppSettings`, camelCase JSON, enums as strings, corrupt-file
-  falls back to defaults. Hand-editable.
+- `settings.json` - non-secret `AppSettings`, camelCase JSON, enums as strings, a file that can't
+  be read is kept as `settings.json.unreadable-<time>` and the user is told. Hand-editable.
 - `secrets.dat` - `Secrets` serialized to JSON, then DPAPI-encrypted (`CurrentUser` scope + fixed
   entropy) and written as bytes. Decryptable only by the same Windows user on the same machine.
 

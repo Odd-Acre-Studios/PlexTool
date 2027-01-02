@@ -21,6 +21,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         Cleanup = new CleanupViewModel(host);
         Tools = new ToolsViewModel(host);
 
+        Notice = host.Notice;
+
         _host.Updates.UpdateAvailableChanged += OnUpdateAvailableChanged;
         AvailableUpdateVersion = _host.Updates.AvailableVersion;
     }
@@ -42,6 +44,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     /// <summary>Backs the Tools tab and the window keybindings (manual scans, connection tests, ...).</summary>
     public ToolsViewModel Tools { get; }
+
+    /// <summary>A problem with the saved files, until the user closes it.</summary>
+    [ObservableProperty] private string _notice = "";
+
+    [RelayCommand]
+    private void CloseNotice() => Notice = "";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsUpdateBannerVisible))]

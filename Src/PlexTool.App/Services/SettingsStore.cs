@@ -16,27 +16,29 @@ public sealed class SettingsStore(string filePath)
         Converters = { new JsonStringEnumConverter() },
     };
 
-    /// <summary>Reads the settings file, or returns defaults if it is missing or unreadable.</summary>
+    /// <summary>Why the saved settings weren't used, if they weren't. The user is told.</summary>
+    public UnreadableFile? Problem { get; private set; }
+
+    /// <summary>Reads the settings file, or returns defaults if it is missing. One that can't be used is set aside, never lost.</summary>
     public AppSettings Load()
     {
         try
         {
-            if (File.Exists(filePath))
-            {
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(filePath), Options)
-                       ?? new AppSettings();
-            }
+            if (!File.Exists(filePath))
+                return new AppSettings();
+            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(filePath), Options) ?? throw new JsonException("The file holds no settings.");
         }
-        catch
+        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
         {
-            // A corrupt settings file must not block startup - fall back to defaults.
+            Problem = UnreadableFile.SetAside(filePath);
+            return new AppSettings();
         }
-
-        return new AppSettings();
     }
 
     public void Save(AppSettings settings)
     {
+        if (Problem is { KeptAs: null })
+            return;
         string? directory = Path.GetDirectoryName(filePath);
         if (!string.IsNullOrEmpty(directory))
             Directory.CreateDirectory(directory);

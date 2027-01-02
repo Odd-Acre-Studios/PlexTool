@@ -14,13 +14,23 @@ public sealed class AppHost : IDisposable
     private readonly SecretStore _secretStore;
     private readonly UpdateService _updates;
 
-    public AppHost()
+    public AppHost() : this(AppPaths.BaseDirectory)
     {
-        _settingsStore = new SettingsStore(AppPaths.SettingsFilePath);
-        _secretStore = new SecretStore(AppPaths.SecretsFilePath);
+    }
+
+    /// <summary>Tests give a folder of their own, so they never read the user's.</summary>
+    public AppHost(string folder)
+    {
+        _settingsStore = new SettingsStore(Path.Combine(folder, "settings.json"));
+        _secretStore = new SecretStore(Path.Combine(folder, "secrets.dat"));
 
         Settings = _settingsStore.Load();
         Secrets = _secretStore.Load();
+        Notice = string.Join("\n", new[]
+        {
+            _settingsStore.Problem?.Tell("settings", "the standard ones"),
+            _secretStore.Problem?.Tell("saved password and Plex token", "none"),
+        }.OfType<string>());
 
         // Built last so it can read Settings.SkippedUpdateVersion and call back into UpdateSettings.
         _updates = new UpdateService(this);
@@ -31,6 +41,9 @@ public sealed class AppHost : IDisposable
 
     /// <summary>Talks to the Plex server (list sections now; scan triggers in phase 4).</summary>
     public PlexClient Plex { get; } = new();
+
+    /// <summary>What the user has to know about the saved files; empty when all is well.</summary>
+    public string Notice { get; }
 
     /// <summary>App-wide, non-secret settings. Update via <see cref="UpdateSettings"/>.</summary>
     public AppSettings Settings { get; private set; }

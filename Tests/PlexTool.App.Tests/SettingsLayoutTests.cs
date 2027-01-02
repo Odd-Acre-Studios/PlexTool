@@ -23,7 +23,7 @@ public class SettingsLayoutTests(ITestOutputHelper output)
     [InlineData(1280, 720)]
     public void Save_footer_does_not_overlap_scroll_content(double width, double height)
     {
-        using var host = new AppHost();
+        using var host = new AppHost(Path.Combine(Path.GetTempPath(), "plextool-none-" + Guid.NewGuid()));
         var window = new MainWindow
         {
             DataContext = new MainWindowViewModel(host),

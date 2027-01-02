@@ -17,8 +17,8 @@ Fixed on 2027-01-01:
 - [x] **Secret scanning**: a hook before each commit, and the whole history in CI.
 - [x] **The MIT license**, Odd Acre Studios, with notices for what ships.
 - [x] **`Docs/HANDOFF.md`**.
-- [ ] **A damaged settings file silently becomes the defaults**, and so do damaged saved secrets. Keep the broken file beside the new one and
-  tell the user. Never log what is in it.
+- [x] **A damaged settings file silently became the defaults**, and so did damaged saved secrets. The broken file is kept as
+  `<name>.unreadable-<time>`, and the window says so.
 
 Next:
 

@@ -26,24 +26,24 @@ public sealed class SecretStore(string filePath)
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = false };
 
-    /// <summary>Decrypts and returns the stored secrets, or an empty record if none/unreadable.</summary>
+    /// <summary>Why the saved secrets weren't used, if they weren't. The user is told.</summary>
+    public UnreadableFile? Problem { get; private set; }
+
+    /// <summary>Decrypts the stored secrets, or returns none if there are none. A file that can't be used is set aside, never lost.</summary>
     public Secrets Load()
     {
-        if (!OperatingSystem.IsWindows())
+        if (!OperatingSystem.IsWindows() || !File.Exists(filePath))
             return new Secrets();
 
         try
         {
-            if (!File.Exists(filePath))
-                return new Secrets();
-
-            byte[] cipher = File.ReadAllBytes(filePath);
-            byte[] plain = ProtectedData.Unprotect(cipher, Entropy, DataProtectionScope.CurrentUser);
-            return JsonSerializer.Deserialize<Secrets>(plain, Options) ?? new Secrets();
+            byte[] plain = ProtectedData.Unprotect(File.ReadAllBytes(filePath), Entropy, DataProtectionScope.CurrentUser);
+            return JsonSerializer.Deserialize<Secrets>(plain, Options) ?? throw new JsonException("The file holds no secrets.");
         }
-        catch
+        catch (Exception error) when (error is CryptographicException or JsonException or IOException or UnauthorizedAccessException)
         {
-            // Corrupt blob, wrong user, tampered file: treat as "no secrets" rather than crash.
+            // Damaged, or written by another Windows user.
+            Problem = UnreadableFile.SetAside(filePath);
             return new Secrets();
         }
     }
@@ -52,6 +52,8 @@ public sealed class SecretStore(string filePath)
     [SupportedOSPlatform("windows")]
     public void Save(Secrets secrets)
     {
+        if (Problem is { KeptAs: null })
+            return;
         string? directory = Path.GetDirectoryName(filePath);
         if (!string.IsNullOrEmpty(directory))
             Directory.CreateDirectory(directory);

@@ -12,6 +12,7 @@ The list is in `Docs/workplan.md` under "To do". Done since 0.1.3, not released:
 | The update address is `Odd-Acre-Studios/PlexTool` | Velopack's own update check, as 0.1.0 and 0.1.2, at the old and at the new address: all find 0.1.3, and the package file answers at both |
 | Builds wait for each other instead of stopping one another | actionlint. Not yet seen on GitHub |
 | Secrets are looked for before each commit and over the whole history | The hook stops a planted made-up token; the history is clean |
+| A damaged `settings.json` or `secrets.dat` is kept and the window says so | `DamagedFileTests`, which failed on the released code: the file was gone. Also with the file held open by something else: it is not written over |
 | MIT license and notices | Every package in the published build is named, and its license is in the folder `licenses` |
 
 ## Decisions
