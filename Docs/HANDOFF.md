@@ -16,7 +16,7 @@ The list is in `Docs/workplan.md` under "To do". Done since 0.1.3, not released:
 | All five pages in the look of `avalonia-template`, with the "This app" card, "Skip this version", Start with Windows and the tray scans | A test class for each page: real clicks and keys in a headless window, against a pretend server and folders of their own on the disk. 61 pictures, by the debug build |
 | Everything 0.1.3 saved is still there after the update | `EarlierVersionTests` reads a settings file the released code wrote, and secrets encrypted the way it did. The originals stay. When they can't be copied, nothing is saved and the next start tries again |
 | A second launch no longer installs a waiting update | `SetAutoApplyOnStartup(false)`; the update installs on quit. Tested against a stand-in, not yet in an installed copy |
-| The template's `ci.yml`, scripts and repository tests | Its tests, here too, and `pack.sh` run on this PC: installer, update package and portable zip. Not yet seen on GitHub |
+| The template's `ci.yml`, scripts and repository tests | Its tests, here too, and `pack.sh` run on this PC: installer, update package and portable zip. Its checks, tests and release check passed on GitHub (`daa5579`, 2027-01-02). Packing and releasing there only happen with a new version |
 | MIT license and notices | Every package in the published build is named, and its license is in the folder `licenses` |
 
 ## Next
